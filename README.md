@@ -10,8 +10,8 @@ cambiar cosas sin miedo.
 
 ## 1. Cómo se ejecuta
 
-Requisitos: Flutter estable, Android SDK 35, Java 17 y un dispositivo o emulador
-Android (API 21+).
+Requisitos: Flutter **3.27 o superior** (lo pide just_audio 0.10), Android SDK
+35, Java 17 y un dispositivo o emulador Android (API 21+).
 
 ```bash
 flutter pub get
@@ -93,6 +93,17 @@ UI (features/)  →  providers (services/ y player_provider.dart)  →  audio_ha
   Nada de `bool` sueltos repartidos por widgets.
 * **Un solo temporizador.** `PlayerController` consulta la posición 4 veces por
   segundo mientras hay reproducción; el resto de la UI solo escucha.
+* **just_audio 0.10 (API de playlist).** La cola se carga con
+  `AudioPlayer.setAudioSources(...)` + `initialIndex`. En
+  `just_audio` 0.9 ese método **no existe** (se usaba `ConcatenatingAudioSource`),
+  por eso el `pubspec` exige `just_audio: ^0.10.6`, que pide Flutter 3.27+.
+  Los errores del motor llegan por `errorStream` (`PlayerException`), no por
+  `playbackEventStream.onError`; las fuentes rotas se saltan con
+  `maxSkipsOnError`. API:
+  <https://pub.dev/documentation/just_audio/latest/just_audio/AudioPlayer-class.html>
+* **El paquete es `just_audio`, no `audioplayers`.** Son dos plugins distintos
+  con APIs distintas; este proyecto usa `just_audio` porque es el motor que
+  integra `audio_service` para la notificación y el lockscreen.
 * **Favoritos compartidos.** `favoritesProvider` es la única fuente de verdad,
   por eso el corazón y la lista de favoritos se actualizan a la vez.
 * **Errores visibles.** Si una pista no se puede abrir (archivo movido,
@@ -128,9 +139,11 @@ un doble de `SonataAudioHandler`.
 
 Cosas que **no** están implementadas (aparecen en la UI como tal, sin simularlas):
 
-1. **Ecualizador real.** Los ajustes se guardan, pero hay que construir un
-   `AndroidEqualizer` de `just_audio` con el `AudioSessionId` del reproductor y
-   aplicar las bandas. Efectos extra (bass boost, reverb…) requieren
+1. **Ecualizador real.** Los ajustes se guardan, pero falta conectar el audio:
+   crear un `AudioPipeline(androidAudioEffects: [AndroidEqualizer()])` al
+   construir el `AudioPlayer`, leer `equalizer.parameters` (cada fabricante
+   expone sus propias bandas) y mapear los 10 controles de la UI con
+   `band.setGain()`. Bass boost, virtualizer y reverb necesitan
    `android.media.audiofx` mediante un plugin nativo.
 2. **Carátulas.** `SongTile` y Now Playing usan un icono; falta leer artwork de
    MediaStore con caché en memoria.
