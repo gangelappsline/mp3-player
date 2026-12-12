@@ -10,18 +10,24 @@ import '../data/song.dart';
 /// Es la única clase que habla con `just_audio`. Publica su estado a
 /// `audio_service` (notificación, pantalla de bloqueo, Bluetooth, Android Auto)
 /// y expone acciones para la UI. `main()` lo arranca con `AudioService.init`.
+///
+/// Referencia de la API usada (just_audio 0.10.x):
+/// https://pub.dev/documentation/just_audio/latest/just_audio/AudioPlayer-class.html
 class SonataAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
   SonataAudioHandler() {
-    _player.playbackEventStream.listen(
-      _broadcastState,
-      onError: (Object error, StackTrace stack) => onError?.call(error),
-    );
+    // En just_audio 0.10 los errores llegan por `errorStream` (PlayerException);
+    // `playbackEventStream.onError` ya no se usa.
+    _player.errorStream.listen((PlayerException error) => onError?.call(error));
+    _player.playbackEventStream.listen(_broadcastState);
     _configureSession();
   }
 
   final AudioPlayer _player = AudioPlayer(
     handleInterruptions: true,
     handleAudioSessionActivation: true,
+    // Si una pista no se puede abrir (archivo movido, formato roto) salta a la
+    // siguiente en lugar de quedarse bloqueado en silencio.
+    maxSkipsOnError: 3,
   );
 
   List<Song> _songs = const [];
@@ -46,8 +52,11 @@ class SonataAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler
   }
 
   /// Reemplaza la cola y deja preparada la pista [startIndex] (sin reproducir:
-  /// de eso se encarga `PlayerController.playQueue`). Si una fuente falla, se
-  /// avisa por [onError] y la UI muestra un mensaje.
+  /// de eso se encarga `PlayerController.playQueue`).
+  ///
+  /// `setAudioSources` es la API de playlist de just_audio 0.10 (en 0.9 no
+  /// existía: se usaba `ConcatenatingAudioSource`). La pista inicial va en
+  /// `initialIndex`; `useLazyPreparation` pasó a ser opción del constructor.
   Future<void> setQueue(List<Song> songs, {int startIndex = 0}) async {
     _songs = List<Song>.unmodifiable(songs);
     queue.add(_songs.map(_toMediaItem).toList(growable: false));
@@ -65,7 +74,6 @@ class SonataAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler
         [for (final song in _songs) AudioSource.uri(_uriOf(song), tag: _toMediaItem(song))],
         initialIndex: index,
         initialPosition: Duration.zero,
-        useLazyPreparation: true,
       );
       mediaItem.add(_toMediaItem(_songs[index]));
     } catch (error) {

@@ -5,6 +5,8 @@ version: 1.0.0+1
 
 environment:
   sdk: '>=3.6.0 <4.0.0'
+  # just_audio 0.10 y audio_service 0.18 requieren Flutter 3.27 o superior.
+  flutter: '>=3.27.0'
 
 dependencies:
   flutter:
@@ -12,7 +14,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   flutter_riverpod: ^2.6.1
-  just_audio: ^0.9.46
+  just_audio: ^0.10.6
   audio_service: ^0.18.17
   audio_session: ^0.1.25
   on_audio_query: ^2.9.0
