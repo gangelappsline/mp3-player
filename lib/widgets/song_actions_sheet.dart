@@ -4,26 +4,44 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/format.dart';
 import '../core/strings.dart';
 import '../data/song.dart';
-import '../services/favorites.dart';
-import '../services/local_store.dart';
-import '../services/playlists.dart';
 import '../features/player/player_provider.dart';
+import '../services/favorites.dart';
+import '../services/playlists.dart';
+import 'text_prompt.dart';
 
 /// Muestra las acciones de una canción (mantener pulsada una fila).
 ///
 /// [onPlay] permite que cada pantalla decida qué significa "Reproducir" (por
 /// ejemplo, arrancar la cola con el contexto de su lista). Sin él, la canción
 /// se reproduce sola.
+///
+/// La hoja recibe el `ProviderContainer` y no el `WidgetRef` de la fila: la
+/// fila puede desaparecer (cambio de pestaña, hoja cerrada, lista filtrada)
+/// mientras la hoja sigue abierta, y usar su `ref` después lanzaría
+/// «Cannot use ref after the widget was disposed».
 Future<void> showSongActions(
   BuildContext context,
   WidgetRef ref,
   Song song, {
   VoidCallback? onPlay,
 }) {
+  return _openSongActions(context, ref.container, song, onPlay: onPlay);
+}
+
+/// Variante para widgets que ya tienen el contenedor a mano.
+Future<void> _openSongActions(
+  BuildContext context,
+  ProviderContainer container,
+  Song song, {
+  VoidCallback? onPlay,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (_) => _SongActionsSheet(song: song, onPlay: onPlay),
+    builder: (_) => UncontrolledProviderScope(
+      container: container,
+      child: _SongActionsSheet(song: song, onPlay: onPlay),
+    ),
   );
 }
 
@@ -78,11 +96,15 @@ class _SongActionsSheet extends ConsumerWidget {
             icon: Icons.queue_music_rounded,
             label: t.addToQueue,
             onTap: () async {
-              Navigator.of(context).pop();
+              // Se captura antes de cerrar: el SnackBar se pinta en el
+              // `ScaffoldMessenger` de la app y el contexto de la hoja deja de
+              // ser válido en cuanto se hace `pop`.
+              final messenger = ScaffoldMessenger.of(context);
               final wasEmpty = !ref.read(playerProvider).hasQueue;
+              Navigator.of(context).pop();
               await ref.read(playerProvider.notifier).enqueue(song);
               if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
+              messenger.showSnackBar(
                 SnackBar(
                   // Si la cola estaba vacía, la canción empieza a sonar.
                   content: Text(wasEmpty ? t.playNow : t.addedToQueue),
@@ -104,8 +126,9 @@ class _SongActionsSheet extends ConsumerWidget {
             icon: Icons.playlist_add_rounded,
             label: t.addToPlaylist,
             onTap: () {
+              final container = ProviderScope.containerOf(context);
               Navigator.of(context).pop();
-              _showPlaylistPicker(context, ref, song);
+              _showPlaylistPicker(context, container, song);
             },
           ),
         ]),
@@ -124,8 +147,23 @@ class _SongActionsSheet extends ConsumerWidget {
           return SizedBox(
             height: MediaQuery.sizeOf(context).height * .6,
             child: Column(children: [
-              Text(t.queue, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(
+                      '${t.queue} · ${state.queue.length}',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ]),
+              ),
+              const Divider(height: 1),
               Expanded(
                 child: state.queue.isEmpty
                     ? Center(child: Text(t.queueEmpty))
@@ -144,12 +182,9 @@ class _SongActionsSheet extends ConsumerWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(state.queue[index].artist),
-                          onTap: () async {
-                            await ref
-                                .read(audioHandlerProvider)
-                                .skipToQueueItem(index);
-                            if (context.mounted) Navigator.of(context).pop();
-                          },
+                          onTap: () => ref
+                              .read(audioHandlerProvider)
+                              .skipToQueueItem(index),
                         ),
                       ),
               ),
@@ -164,12 +199,15 @@ class _SongActionsSheet extends ConsumerWidget {
 /// Picker de listas: añade la canción a una existente o crea una nueva.
 Future<void> _showPlaylistPicker(
   BuildContext context,
-  WidgetRef ref,
+  ProviderContainer container,
   Song song,
 ) async {
   final t = AppStrings.of(context);
-  final playlists = ref.read(playlistsProvider);
-  final controller = ref.read(playlistsProvider.notifier);
+  final playlists = container.read(playlistsProvider);
+  final controller = container.read(playlistsProvider.notifier);
+  // Se toma antes de abrir nada: la hoja de acciones ya se cerró y su contexto
+  // no sirve para pintar el aviso final.
+  final messenger = ScaffoldMessenger.of(context);
 
   final choice = await showModalBottomSheet<_PlaylistChoice>(
     context: context,
@@ -187,6 +225,8 @@ Future<void> _showPlaylistPicker(
         Flexible(
           child: ListView.builder(
             shrinkWrap: true,
+            // Sin listas el ListView no pinta nada; el mensaje de arriba ya
+            // explica qué hacer.
             itemCount: playlists.length,
             itemBuilder: (context, index) {
               final already = playlists[index].songIds.contains(song.id);
@@ -215,7 +255,9 @@ Future<void> _showPlaylistPicker(
 
   if (choice == null || !context.mounted) return;
 
-  var index = choice.index;
+  int? index = choice.index;
+  var playlistName = index == null ? '' : playlists[index].name;
+
   if (index == null) {
     // Crear la lista y añadir la canción en el mismo paso.
     final name = await askText(
@@ -223,16 +265,21 @@ Future<void> _showPlaylistPicker(
       title: t.newPlaylist,
       label: t.playlistName,
     );
-    if (name == null || name.trim().isEmpty || !context.mounted) return;
-    await controller.create(name);
-    index = ref.read(playlistsProvider).length - 1;
+    final clean = name?.trim() ?? '';
+    if (clean.isEmpty) return;
+    await controller.create(clean);
+    playlistName = clean;
+    // El índice se busca por nombre: `create` no devuelve la posición y la
+    // lista puede haberse reordenado mientras el diálogo estaba abierto.
+    index = container
+        .read(playlistsProvider)
+        .indexWhere((playlist) => playlist.name == clean);
+    if (index < 0) return;
   }
 
   await controller.addSongs(index, {song.id});
-  if (!context.mounted) return;
-  final playlist = ref.read(playlistsProvider)[index];
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text(t.addedToPlaylist(playlist.name))),
+  messenger.showSnackBar(
+    SnackBar(content: Text(t.addedToPlaylist(playlistName))),
   );
 }
 

@@ -14,13 +14,23 @@ import '../data/song.dart';
 /// Referencia de la API usada (just_audio 0.10.x):
 /// https://pub.dev/documentation/just_audio/latest/just_audio/AudioPlayer-class.html
 class AudixaAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
-  AudixaAudioHandler() {
+  /// [enableAudioEngine] se pone en `false` en las pruebas: así no se crea el
+  /// `AudioPlayer` de just_audio ni se toca `audio_session` (en el entorno de
+  /// `flutter test` no hay plataformas y el canvas de audio no responde).
+  ///
+  /// Con el motor desactivado, los métodos públicos siguen funcionando sobre la
+  /// lista en memoria y los `Stream`s que consume la UI.
+  AudixaAudioHandler({bool enableAudioEngine = true})
+      : _engine = enableAudioEngine {
+    if (!_engine) return;
     // En just_audio 0.10 los errores llegan por `errorStream` (PlayerException);
     // `playbackEventStream.onError` ya no se usa.
     _player.errorStream.listen((PlayerException error) => onError?.call(error));
     _player.playbackEventStream.listen(_broadcastState);
     _configureSession();
   }
+
+  final bool _engine;
 
   final AudioPlayer _player = AudioPlayer(
     handleInterruptions: true,
@@ -38,10 +48,11 @@ class AudixaAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler
   void Function(Object error)? onError;
 
   /// Posición actual. La UI la consulta en un timer (ver `NowPlayingPage`).
-  Duration get position => _player.position;
+  /// Con el motor desactivado (pruebas) no hay posición real.
+  Duration get position => _engine ? _player.position : Duration.zero;
 
   /// Velocidad actual de reproducción.
-  double get speed => _player.speed;
+  double get speed => _engine ? _player.speed : 1;
 
   /// Cola que está sonando (o preparada) en el motor.
   List<Song> get songs => _songs;
@@ -60,6 +71,14 @@ class AudixaAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler
   Future<void> setQueue(List<Song> songs, {int startIndex = 0}) async {
     _songs = List<Song>.unmodifiable(songs);
     queue.add(_songs.map(_toMediaItem).toList(growable: false));
+
+    // Sin motor (pruebas) solo se publica el estado que vería la UI.
+    if (!_engine) {
+      final index = _songs.isEmpty ? 0 : startIndex.clamp(0, _songs.length - 1);
+      mediaItem.add(_songs.isEmpty ? null : _toMediaItem(_songs[index]));
+      _publish(queueIndex: _songs.isEmpty ? null : index, playing: false);
+      return;
+    }
 
     if (_songs.isEmpty) {
       await _player.stop();
@@ -88,6 +107,12 @@ class AudixaAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler
   /// `addAudioSource` es la API de playlist de just_audio 0.10. Se usa
   /// `Future.wait` para que un solo error del archivo no deje la cola a medias.
   Future<void> addToQueue(Song song) async {
+    if (!_engine) {
+      _songs = List<Song>.unmodifiable([..._songs, song]);
+      queue.add(_songs.map(_toMediaItem).toList(growable: false));
+      _publish(queueIndex: _songs.isEmpty ? null : 0, playing: false);
+      return;
+    }
     final songs = [..._songs, song];
     await _player.addAudioSource(
       AudioSource.uri(_uriOf(song), tag: _toMediaItem(song)),
@@ -103,6 +128,12 @@ class AudixaAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler
   /// detiene si ya no queda nada).
   Future<List<Song>> removeFromQueue(int index) async {
     if (index < 0 || index >= _songs.length) return _songs;
+    if (!_engine) {
+      _songs = List<Song>.unmodifiable([..._songs]..removeAt(index));
+      queue.add(_songs.map(_toMediaItem).toList(growable: false));
+      _publish(queueIndex: _songs.isEmpty ? null : 0, playing: false);
+      return _songs;
+    }
     await _player.removeAudioSourceAt(index);
     _songs = List<Song>.unmodifiable([..._songs]..removeAt(index));
     queue.add(_songs.map(_toMediaItem).toList(growable: false));
@@ -116,15 +147,19 @@ class AudixaAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler
 
   /// Vacía la cola y detiene la reproducción.
   Future<void> clearQueue() async {
-    await _player.stop();
-    await _player.clearAudioSources();
+    if (_engine) {
+      await _player.stop();
+      await _player.clearAudioSources();
+    }
     _songs = const [];
     queue.add(const []);
     mediaItem.add(null);
     _broadcastState(_player.playbackEvent);
   }
 
-  Future<void> setSpeed(double speed) => _player.setSpeed(speed);
+  Future<void> setSpeed(double speed) async {
+    if (_engine) await _player.setSpeed(speed);
+  }
 
   static Uri _uriOf(Song song) {
     final uri = Uri.parse(song.uri);
@@ -143,27 +178,35 @@ class AudixaAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler
   // ---- Acciones de audio_service (notificación y lockscreen) ----------------
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() async {
+    if (_engine) await _player.play();
+  }
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> pause() async {
+    if (_engine) await _player.pause();
+  }
 
   @override
   Future<void> stop() async {
-    await _player.stop();
+    if (_engine) await _player.stop();
     await super.stop();
   }
 
   @override
-  Future<void> seek(Duration position) => _player.seek(position);
+  Future<void> seek(Duration position) async {
+    if (_engine) await _player.seek(position);
+  }
 
   @override
   Future<void> skipToNext() async {
+    if (!_engine) return;
     if (_player.hasNext) await _player.seekToNext();
   }
 
   @override
   Future<void> skipToPrevious() async {
+    if (!_engine) return;
     if (_player.position > const Duration(seconds: 3) || !_player.hasPrevious) {
       await _player.seek(Duration.zero);
     } else {
@@ -174,25 +217,45 @@ class AudixaAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler
   @override
   Future<void> skipToQueueItem(int index) async {
     if (index < 0 || index >= _songs.length) return;
+    // En pruebas, "saltar" es solo mover el índice publicado.
+    if (!_engine) {
+      _publish(queueIndex: index, playing: false);
+      mediaItem.add(_toMediaItem(_songs[index]));
+      return;
+    }
     await _player.seek(Duration.zero, index: index);
   }
 
   @override
   Future<void> setShuffleMode(AudioServiceShuffleMode mode) async {
     _shuffle = mode != AudioServiceShuffleMode.none;
-    await _player.setShuffleModeEnabled(_shuffle);
+    if (_engine) await _player.setShuffleModeEnabled(_shuffle);
     _broadcastState(_player.playbackEvent);
   }
 
   @override
   Future<void> setRepeatMode(AudioServiceRepeatMode mode) async {
     _repeat = mode;
-    await _player.setLoopMode(switch (mode) {
+    if (_engine) await _player.setLoopMode(switch (mode) {
       AudioServiceRepeatMode.one => LoopMode.one,
       AudioServiceRepeatMode.all => LoopMode.all,
       _ => LoopMode.off,
     });
     _broadcastState(_player.playbackEvent);
+  }
+
+  /// Publica un `playbackState` mínimo cuando no hay motor (pruebas).
+  void _publish({int? queueIndex, required bool playing}) {
+    playbackState.add(playbackState.value.copyWith(
+      controls: const [MediaControl.skipToPrevious, MediaControl.play, MediaControl.skipToNext],
+      processingState: _songs.isEmpty ? AudioProcessingState.idle : AudioProcessingState.ready,
+      playing: playing,
+      updatePosition: Duration.zero,
+      speed: 1,
+      queueIndex: queueIndex,
+      repeatMode: _repeat,
+      shuffleMode: _shuffle ? AudioServiceShuffleMode.all : AudioServiceShuffleMode.none,
+    ));
   }
 
   /// Copia el estado de just_audio al `playbackState` que consume la app y el

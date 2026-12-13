@@ -9,6 +9,8 @@ import 'package:audixa_player/features/player/player_provider.dart';
 /// Extiende [AudixaAudioHandler] porque el provider pide ese tipo, pero no toca
 /// `just_audio` ni `audio_session` (los métodos que usa la UI se sobreescriben).
 class FakeAudioHandler extends AudixaAudioHandler {
+  FakeAudioHandler() : super(enableAudioEngine: false);
+
   final List<List<Song>> sets = [];
   final List<Song> added = [];
   final List<int> removed = [];
@@ -49,10 +51,17 @@ class FakeAudioHandler extends AudixaAudioHandler {
   }
 
   @override
-  Future<void> play() async => playing = true;
+  Future<void> play() async {
+    playing = true;
+    // El estado publicado es lo que la UI usa para pintar el botón.
+    await super.play();
+  }
 
   @override
-  Future<void> pause() async => playing = false;
+  Future<void> pause() async {
+    playing = false;
+    await super.pause();
+  }
 
   MediaItem _item(Song song) => MediaItem(id: song.uri, title: song.title);
 }

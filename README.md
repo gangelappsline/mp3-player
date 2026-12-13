@@ -300,6 +300,12 @@ flutter test
   `MockClient` (sin red), licencias, duraciones y serialización.
 * `test/queue_test.dart`: agregar a la cola (sin cortar la canción actual),
   `enqueueAll`, quitar, vaciar y errores del motor, con un doble del handler.
+* `test/now_playing_test.dart`: pantalla completa — carátula animada, hoja de
+  efectos, hoja de cola, pulsación larga (encolar) y crear lista + añadir.
+
+`AudixaAudioHandler(enableAudioEngine: false)` permite probar la cola y la UI en
+`flutter test` sin just_audio ni `audio_session` (no hay plataformas en el
+entorno de pruebas).
 * `test/player_state_test.dart`: lógica pura de `PlayerState` (pista actual,
   saltos, repetición, `copyWith`).
 

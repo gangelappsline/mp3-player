@@ -4,18 +4,50 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
 import '../../core/strings.dart';
-import '../../core/theme.dart';
+import '../../data/song.dart';
 import '../../services/favorites.dart';
 import '../../widgets/song_actions_sheet.dart';
 import '../../widgets/song_tile.dart';
+import 'beat.dart';
+import 'live_cover.dart';
 import 'player_provider.dart';
 
-/// Pantalla de reproducción completa: carátula, progreso, controles y cola.
-class NowPlayingPage extends ConsumerWidget {
+/// Pantalla de reproducción completa: carátula animada, progreso, controles y
+/// cola.
+///
+/// La carátula reacciona a la música y **se desliza en horizontal** para pasar
+/// por los distintos efectos ([LiveStyle]): vinilo, ondas, órbitas,
+/// ecualizador y portada clásica.
+class NowPlayingPage extends ConsumerStatefulWidget {
   const NowPlayingPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NowPlayingPage> createState() => _NowPlayingPageState();
+}
+
+class _NowPlayingPageState extends ConsumerState<NowPlayingPage>
+    with SingleTickerProviderStateMixin {
+  final PageController _pages = PageController();
+  late final BeatClock _clock;
+  int _styleIndex = 0;
+
+  LiveStyle get _style => LiveStyle.values[_styleIndex];
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = BeatClock(vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final t = AppStrings.of(context);
     final song = ref.watch(playerProvider.select((s) => s.current));
 
@@ -35,6 +67,19 @@ class NowPlayingPage extends ConsumerWidget {
     final progress = durationMs <= 0
         ? 0.0
         : (position.inMilliseconds / durationMs).clamp(0.0, 1.0);
+    final shape = ref.watch(songShapeProvider(song.id));
+
+    // La carátula se mueve con la música; si el sistema pide menos animaciones
+    // (accesibilidad > Eliminar animaciones) se queda quieta.
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _clock
+      ..bpm = shape.bpm
+      ..sync(
+        position: position,
+        playing: playing,
+        speed: speed,
+        animate: !reduceMotion,
+      );
 
     // Avisa si una pista no se puede reproducir (archivo movido o corrupto).
     ref.listen(playerProvider.select((s) => s.error), (_, error) {
@@ -54,6 +99,11 @@ class NowPlayingPage extends ConsumerWidget {
         centerTitle: true,
         title: Text(t.nowPlaying),
         actions: [
+          IconButton(
+            tooltip: t.effectsTitle,
+            onPressed: () => _showEffects(context),
+            icon: Icon(_style.icon),
+          ),
           IconButton(
             tooltip: t.queue,
             onPressed: () => _showQueue(context, ref),
@@ -75,37 +125,79 @@ class NowPlayingPage extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const SizedBox(height: 4),
-                      AspectRatio(
-                        aspectRatio: 1,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(28),
-                            gradient: AppTheme.brandGradient,
-                            boxShadow: [
-                              BoxShadow(
-                                color: colors.primary.withValues(alpha: .16),
-                                blurRadius: 38,
-                                offset: const Offset(0, 18),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(Icons.album_rounded, size: 160, color: AppTheme.onBrand),
-                        ),
+                      _CoverPager(
+                        controller: _pages,
+                        clock: _clock,
+                        shape: shape,
+                        playing: playing,
+                        song: song,
+                        onPageChanged: (index) =>
+                            setState(() => _styleIndex = index),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 12),
+                      _EffectDots(
+                        current: _styleIndex,
+                        onSelected: (index) {
+                          _pages.animateToPage(
+                            index,
+                            duration: const Duration(milliseconds: 380),
+                            curve: Curves.easeOutCubic,
+                          );
+                        },
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              t.effectsHint,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            _style.label(t),
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
                       Row(children: [
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                song.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .headlineSmall
-                                    ?.copyWith(fontWeight: FontWeight.w800),
+                              // Un cambio de pista hace que el título entre
+                              // deslizándose en vez de aparecer de golpe.
+                              AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 300),
+                                transitionBuilder: (child, animation) =>
+                                    FadeTransition(
+                                  opacity: animation,
+                                  child: SlideTransition(
+                                    position: Tween<Offset>(
+                                      begin: const Offset(0, .35),
+                                      end: Offset.zero,
+                                    ).animate(animation),
+                                    child: child,
+                                  ),
+                                ),
+                                child: Text(
+                                  song.title,
+                                  key: ValueKey(song.id),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall
+                                      ?.copyWith(fontWeight: FontWeight.w800),
+                                ),
                               ),
                               const SizedBox(height: 6),
                               Text(
@@ -121,10 +213,15 @@ class NowPlayingPage extends ConsumerWidget {
                           tooltip: isFavorite ? t.favoriteRemove : t.favoriteAdd,
                           onPressed: () =>
                               ref.read(favoritesProvider.notifier).toggle(song.id),
-                          icon: Icon(
-                            isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                            color: isFavorite ? colors.primary : null,
-                            size: 28,
+                          icon: _HeartBurst(
+                            active: isFavorite,
+                            child: Icon(
+                              isFavorite
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              color: isFavorite ? colors.primary : null,
+                              size: 28,
+                            ),
                           ),
                         ),
                       ]),
@@ -157,17 +254,7 @@ class NowPlayingPage extends ConsumerWidget {
                           onPressed: player.previous,
                           icon: const Icon(Icons.skip_previous_rounded, size: 38),
                         ),
-                        FilledButton(
-                          onPressed: player.togglePlay,
-                          style: FilledButton.styleFrom(
-                            shape: const CircleBorder(),
-                            padding: const EdgeInsets.all(20),
-                          ),
-                          child: Icon(
-                            playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                            size: 38,
-                          ),
-                        ),
+                        _PlayButton(playing: playing, onPressed: player.togglePlay),
                         IconButton(
                           onPressed: player.next,
                           icon: const Icon(Icons.skip_next_rounded, size: 38),
