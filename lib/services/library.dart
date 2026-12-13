@@ -162,16 +162,46 @@ class LibraryController extends Notifier<LibraryState> {
   /// Vuelve a calcular la lista visible con el ajuste actual.
   void applySettings() => state = _state();
 
-  /// Construye el estado aplicando el filtro de duración mínima a [_all].
+  /// Construye el estado aplicando el filtro de duración mínima.
+  ///
+  /// Se unen las canciones escaneadas con las que descargó la app (ver
+  /// «Descubrir»): esos archivos viven en una carpeta propia y MediaStore no
+  /// siempre los indexa, pero deben aparecer y reproducirse igual.
   LibraryState _state({LibraryStatus? status, bool scanning = false}) {
     final minimum = ref.read(settingsProvider).minimumMs;
+    // Sin permiso (o antes de escanear) no se mezclan descargas: la UI de
+    // permiso/error es la que manda y `songs` debe quedar vacío.
+    final current = status ?? state.status;
+    final all = current == LibraryStatus.ready ? _withDownloads(_all) : _all;
     return LibraryState(
-      status: status ?? state.status,
+      status: current,
       scanning: scanning,
       songs: minimum == 0
-          ? _all
-          : _all.where((s) => s.durationMs >= minimum).toList(growable: false),
+          ? all
+          : all.where((s) => s.durationMs >= minimum).toList(growable: false),
     );
+  }
+
+  /// Añade las descargas al final, sin duplicar lo que ya indexó MediaStore.
+  List<Song> _withDownloads(List<Song> scanned) {
+    final downloaded = _store.readDownloadedSongs();
+    if (downloaded.isEmpty) return scanned;
+
+    String key(Song song) =>
+        '${song.title.toLowerCase().trim()}|${song.artist.toLowerCase().trim()}';
+    final seen = scanned.map(key).toSet();
+    final extra = downloaded.where((song) => seen.add(key(song))).toList(growable: false);
+    return extra.isEmpty ? scanned : [...scanned, ...extra];
+  }
+
+  /// Vuelve a pintar la biblioteca con las descargas más recientes.
+  ///
+  /// Tras descargar, la app aún puede estar en `needsPermission` (no hay
+  /// biblioteca escaneada); ahí no se fuerza el estado `ready`: la canción
+  /// aparecerá en cuanto el usuario conceda el permiso y se escanee.
+  void refreshDownloads() {
+    if (state.status != LibraryStatus.ready) return;
+    state = _state();
   }
 }
 

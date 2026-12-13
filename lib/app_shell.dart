@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/strings.dart';
-import 'features/equalizer/equalizer_page.dart';
+import 'features/discover/discover_page.dart';
 import 'features/home/home_page.dart';
 import 'features/library/library_page.dart';
 import 'features/player/mini_player.dart';
@@ -42,10 +42,10 @@ class _AppShellState extends ConsumerState<AppShell> {
           HomePage(onNavigate: (index) => setState(() => _tab = index))),
       _Tab(t.library, Icons.library_music_outlined, Icons.library_music_rounded,
           const LibraryPage()),
+      _Tab(t.discover, Icons.travel_explore_outlined, Icons.travel_explore_rounded,
+          const DiscoverPage()),
       _Tab(t.playlists, Icons.queue_music_outlined, Icons.queue_music_rounded,
           const PlaylistsPage()),
-      _Tab(t.equalizer, Icons.equalizer_rounded, Icons.equalizer_rounded,
-          const EqualizerPage()),
       _Tab(t.settings, Icons.settings_outlined, Icons.settings_rounded,
           const SettingsPage()),
     ];

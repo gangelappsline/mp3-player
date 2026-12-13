@@ -11,6 +11,9 @@ import '../data/song.dart';
 /// * `library/songs`  → última biblioteca escaneada (lo escribe [LibraryService])
 /// * `library/favorites` → ids de [Song] favoritos
 /// * `library/playlists` → `[{ 'name': String, 'ids': [int] }]`
+/// * `library/downloads` → historial de descargas del catálogo (más reciente primero)
+/// * `library/downloaded_songs` → canciones descargadas, para que aparezcan en
+///   la biblioteca sin depender de que MediaStore las indexe
 /// * `equalizer` → `{ 'enabled': bool, 'preset': String, 'gains': [double] }`
 ///
 /// Las claves se versionan cambiando el prefijo de la caja (`library`, `equalizer`)
@@ -57,6 +60,36 @@ class LocalStore {
 
   Future<void> writePlaylists(List<Playlist> playlists) =>
       _library.put('playlists', playlists.map((p) => p.toJson()).toList());
+
+  // ---- Descargas del catálogo ----------------------------------------------
+
+  /// Historial de descargas: mapas de `CatalogTrack.toJson()` más `status`/`at`.
+  /// Se guardan como datos planos para que el almacén no dependa del catálogo.
+  List<Map<dynamic, dynamic>> readDownloads() {
+    final raw = _library.get('downloads');
+    if (raw is! List) return const [];
+    return raw.whereType<Map>().toList(growable: false);
+  }
+
+  Future<void> writeDownloads(List<Map<dynamic, dynamic>> entries) =>
+      _library.put('downloads', entries);
+
+  /// Canciones que descargó la app (las guarda `DownloadsController`).
+  ///
+  /// No viven en MediaStore: se guardan aquí para que la biblioteca las muestre
+  /// al instante y sigan ahí tras reiniciar.
+  List<Song> readDownloadedSongs() {
+    final raw = _library.get('downloaded_songs');
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map(Song.fromJson)
+        .where((song) => song.uri.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  Future<void> writeDownloadedSongs(List<Song> songs) =>
+      _library.put('downloaded_songs', songs.map((s) => s.toJson()).toList());
 
   // ---- Ecualizador ----------------------------------------------------------
 

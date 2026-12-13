@@ -29,6 +29,9 @@ class AppStrings {
 
   String _t(String es, String en) => _en ? en : es;
 
+  /// Lista localizada: `_l([[es...], [en...]])`.
+  List<String> _l(List<List<String>> pair) => _en ? pair[1] : pair[0];
+
   // General
   String get appName => 'Audixa';
   String get home => _t('Inicio', 'Home');
@@ -140,6 +143,49 @@ class AppStrings {
         'Audio files never leave your device.',
       );
   String version(String value) => 'Audixa $value';
+
+  // Descubrir (catálogo con licencia libre)
+  String get discover => _t('Descubrir', 'Discover');
+  String get discoverTitle => _t('Descubrir música', 'Discover music');
+  String get discoverSearchHint => _t(
+        'Busca artistas, álbumes o estilos',
+        'Search artists, albums or genres',
+      );
+  String get discoverIntroTitle =>
+      _t('Música libre, en tu teléfono', 'Free music, on your phone');
+  String get discoverIntroBody => _t(
+        'Busca en Internet Archive y descarga audios con licencia Creative '
+            'Commons o de dominio público. Quedan en tu carpeta de música y se '
+            'reproducen como cualquier otra pista.',
+        'Search Internet Archive and download Creative Commons or public '
+            'domain audio. It lands in your music folder and plays like any '
+            'other track.',
+      );
+  String get discoverLegalTitle =>
+      _t('Contenido con licencia', 'Licensed content');
+  String get discoverLegalBody => _t(
+        'Solo se ofrece música con licencia abierta. Descargar audio de '
+            'YouTube o Spotify no está permitido por sus términos de servicio '
+            'ni por la ley de derechos de autor.',
+        'Only openly licensed music is offered. Downloading audio from YouTube '
+            'or Spotify is not allowed by their terms of service or copyright '
+            'law.',
+      );
+  String get tryThese => _t('Prueba con', 'Try');
+  List<String> get discoverSuggestions => _l([
+        ['Jazz', 'Piano', 'Lo-fi'],
+        ['Chiptune', 'Clásica', 'Ambient'],
+      ]);
+  String get discoverEmpty => _t(
+        'Sin resultados. Prueba con un artista, un género o una palabra en inglés.',
+        'No results. Try an artist, a genre, or a different word.',
+      );
+  String get discoverDownload => _t('Descargar', 'Download');
+  String get discoverDownloading => _t('Descargando', 'Downloading');
+  String get discoverSaving => _t('Guardando en el dispositivo', 'Saving to device');
+  String get discoverDownloaded =>
+      _t('Descargada. Ya está en tu biblioteca.', 'Downloaded. It is in your library now.');
+  String get playNow => _t('Reproducir', 'Play');
 
   // Efectos de la carátula (Now Playing)
   String get effectsTitle => _t('Efectos visuales', 'Visual effects');

@@ -77,8 +77,8 @@ class _HomeContent extends ConsumerWidget {
           Wrap(spacing: 10, runSpacing: 10, children: [
             _Shortcut(icon: Icons.album_rounded, label: t.albums, onTap: () => onNavigate(1)),
             _Shortcut(icon: Icons.person_rounded, label: t.artists, onTap: () => onNavigate(1)),
-            _Shortcut(icon: Icons.queue_music_rounded, label: t.playlists, onTap: () => onNavigate(2)),
-            _Shortcut(icon: Icons.equalizer_rounded, label: t.equalizer, onTap: () => onNavigate(3)),
+            _Shortcut(icon: Icons.queue_music_rounded, label: t.playlists, onTap: () => onNavigate(3)),
+            _Shortcut(icon: Icons.travel_explore_rounded, label: t.discover, onTap: () => onNavigate(2)),
           ]),
         ],
       ),
