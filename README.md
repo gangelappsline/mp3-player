@@ -75,7 +75,8 @@ lib/
     equalizer/equalizer_page.dart
     discover/discover_page.dart  Búsqueda en el catálogo libre + descarga
     settings/settings_page.dart
-  widgets/song_tile.dart    Fila de canción reutilizada
+  widgets/song_tile.dart    Fila de canción reutilizada (tap + pulsación larga)
+  widgets/song_actions_sheet.dart  Hoja de acciones y picker de listas
   widgets/brand_mark.dart   Triángulo con onda del logo (dibujado, sin PNG)
 ```
 
@@ -201,7 +202,37 @@ y añadir la fuente en `_onTick`.
 | Que las animaciones se muevan más/menos | `SongShape.barHeight` y las constantes de cada `_paintX` |
 | Mover la carátula a otra pantalla | `LiveCover` + `BeatClock` son independientes de `NowPlayingPage` |
 
-## 7. Cómo modificar cosas (recetas)
+## 7. Cola de reproducción y acciones por canción
+
+**Mantener pulsada** una fila (biblioteca, inicio, listas, favoritos y la cola)
+abre la hoja de acciones (`lib/widgets/song_actions_sheet.dart`):
+
+| Acción | Qué hace |
+| --- | --- |
+| **Reproducir** | Arranca la cola de esa pantalla desde esa pista (o solo esa canción si la pantalla no tiene contexto) |
+| **Agregar a la cola de reproducción** | Añade al final **sin cortar** lo que suena. Si no había cola, la prepara y suena. El aviso permite abrir la cola. |
+| **Añadir a favoritos** / **Quitar de favoritos** | Mismo estado que el corazón de "Reproduciendo" |
+| **Agregar a lista** | Elige una lista existente (marca las que ya la tienen) o crea una nueva y añade la canción en el mismo paso |
+
+La hoja de **Cola** (arriba a la derecha en "Reproduciendo") permite:
+
+* tocar una pista para saltar a ella,
+* **deslizar a izquierda o derecha** para quitarla,
+* el icono de la papelera para vaciar la cola,
+* mantener pulsada una pista para ver sus acciones.
+
+Cómo está implementado:
+
+* `AudixaAudioHandler.addToQueue` usa `addAudioSource` (just_audio 0.10); ya no
+  hace falta recargar la cola con `setQueue` para añadir una pista.
+* `PlayerController.enqueue` actualiza el estado de inmediato (la lista se ve al
+  instante) y `_guard` publica cualquier fallo del motor como `PlayerState.error`.
+* `removeFromQueue` / `clearQueue` existen en el handler y en el controlador, y
+  `test/queue_test.dart` los prueba con un doble del motor (sin Android).
+
+Vista previa: `docs/song_actions_preview.png`.
+
+## 8. Cómo modificar cosas (recetas)
 
 | Quiero… | Dónde |
 | --- | --- |
@@ -217,7 +248,7 @@ y añadir la fuente en `_onTick`.
 | Cambiar una lista de reproducción | `services/playlists.dart` |
 | Ecualizador | `services/equalizer.dart` + `features/equalizer/equalizer_page.dart` |
 
-## 8. Decisiones que conviene conocer
+## 9. Decisiones que conviene conocer
 
 * **Un modelo, varios estados.** `Song` es inmutable y se guarda como `Map` en
   Hive. Favoritos y listas guardan solo `id`, así que nunca quedan
@@ -243,7 +274,7 @@ y añadir la fuente en `_onTick`.
 * **Errores visibles.** Si una pista no se puede abrir (archivo movido,
   corrupto), `NowPlayingPage` muestra un aviso en vez de fallar en silencio.
 
-## 9. Android
+## 10. Android
 
 * `minSdk 21`, `targetSdk 35`, Kotlin 2.1 y AGP 8.7.
 * Permisos: `READ_MEDIA_AUDIO` (13+), `READ_EXTERNAL_STORAGE` (≤12),
@@ -256,7 +287,7 @@ y añadir la fuente en `_onTick`.
 * `android:name="${applicationName}"` lo sustituye el plugin de Flutter en el
   build; no hay que rellenarlo a mano.
 
-## 10. Pruebas
+## 11. Pruebas
 
 ```bash
 flutter test
@@ -267,6 +298,8 @@ flutter test
   (`SongShape`) y orden de los efectos.
 * `test/catalog_test.dart`: búsqueda y parseo de Internet Archive con un
   `MockClient` (sin red), licencias, duraciones y serialización.
+* `test/queue_test.dart`: agregar a la cola (sin cortar la canción actual),
+  `enqueueAll`, quitar, vaciar y errores del motor, con un doble del handler.
 * `test/player_state_test.dart`: lógica pura de `PlayerState` (pista actual,
   saltos, repetición, `copyWith`).
 
@@ -274,7 +307,7 @@ Los tests actuales no necesitan dispositivo ni plugins de Android. Para probar
 la UI con un reproductor falso se puede sobreescribir `audioHandlerProvider` con
 un doble de `AudixaAudioHandler`.
 
-## 11. Pendientes
+## 12. Pendientes
 
 Cosas que **no** están implementadas (aparecen en la UI como tal, sin simularlas):
 
@@ -297,7 +330,7 @@ Cosas que **no** están implementadas (aparecen en la UI como tal, sin simularla
 8. **Firma de release.** `android/app/build.gradle` usa la firma de debug a
    propósito; configura un keystore propio antes de publicar.
 
-## 12. Cómo probar el motor de audio en un test
+## 13. Cómo probar el motor de audio en un test
 
 `audioHandlerProvider` se sobreescribe en `main()`, así que cualquier test de UI
 puede inyectar un doble sin tocar Android:
@@ -313,7 +346,7 @@ await tester.pumpWidget(ProviderScope(
 `LocalStore` también es un `Provider`, así que se puede sustituir por una
 implementación en memoria para probar favoritos y listas.
 
-## 13. Publicar en Play Store (resumen)
+## 14. Publicar en Play Store (resumen)
 
 1. Crea un keystore fuera del repositorio y guárdalo en `android/key.properties`
    (ya está en `.gitignore`).

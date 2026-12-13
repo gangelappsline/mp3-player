@@ -6,6 +6,7 @@ import '../../core/format.dart';
 import '../../core/strings.dart';
 import '../../data/song.dart';
 import '../../services/favorites.dart';
+import '../../widgets/song_actions_sheet.dart';
 import '../../widgets/song_tile.dart';
 import 'beat.dart';
 import 'live_cover.dart';
@@ -333,39 +334,105 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage>
     );
   }
 
-  /// Cola actual en una hoja inferior; tocar una pista salta a ella.
+  /// Cola actual en una hoja inferior: tocar una pista salta a ella y
+  /// deslizar a los lados (o el menú) la quita de la cola.
   void _showQueue(BuildContext context, WidgetRef ref) {
     final t = AppStrings.of(context);
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (_) => Consumer(
         builder: (context, ref, _) {
           final state = ref.watch(playerProvider);
+          final player = ref.read(playerProvider.notifier);
           return SizedBox(
-            height: MediaQuery.sizeOf(context).height * .6,
+            height: MediaQuery.sizeOf(context).height * .65,
             child: Column(children: [
-              Text(t.queue, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
+              ListTile(
+                title: Text(t.queue, style: Theme.of(context).textTheme.titleLarge),
+                subtitle: state.queue.isEmpty
+                    ? null
+                    : Text('${state.queue.length} ${t.songs}'),
+                trailing: state.queue.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: t.clearQueue,
+                        onPressed: player.clearQueue,
+                        icon: const Icon(Icons.delete_sweep_rounded),
+                      ),
+              ),
+              const Divider(height: 1),
               Expanded(
                 child: state.queue.isEmpty
                     ? Center(child: Text(t.queueEmpty))
                     : ListView.builder(
                         itemCount: state.queue.length,
-                        itemBuilder: (context, index) => SongTile(
-                          song: state.queue[index],
-                          selected: index == state.queueIndex,
-                          onTap: () async {
-                            await ref.read(audioHandlerProvider).skipToQueueItem(index);
-                            if (context.mounted) Navigator.of(context).pop();
-                          },
-                        ),
+                        itemBuilder: (context, index) {
+                          final song = state.queue[index];
+                          final current = index == state.queueIndex;
+                          return Dismissible(
+                            key: ValueKey('${song.id}-$index'),
+                            direction: DismissDirection.horizontal,
+                            onDismissed: (_) => player.removeFromQueue(index),
+                            background: const _QueueSwipeBackground(
+                              alignment: Alignment.centerLeft,
+                            ),
+                            secondaryBackground: const _QueueSwipeBackground(
+                              alignment: Alignment.centerRight,
+                            ),
+                            child: SongTile(
+                              song: song,
+                              selected: current,
+                              trailing: current
+                                  ? Text(
+                                      t.nowPlaying,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            color:
+                                                Theme.of(context).colorScheme.primary,
+                                          ),
+                                    )
+                                  : null,
+                              onTap: () => ref
+                                  .read(audioHandlerProvider)
+                                  .skipToQueueItem(index),
+                              onLongPress: () => showSongActions(
+                                context,
+                                ref,
+                                song,
+                                onPlay: () => player.playQueue([song]),
+                              ),
+                            ),
+                          );
+                        },
                       ),
               ),
             ]),
           );
         },
       ),
+    );
+  }
+}
+
+/// Fondo que aparece bajo una fila de la cola al deslizarla: deja claro que
+/// se va a quitar (y no a reproducir).
+class _QueueSwipeBackground extends StatelessWidget {
+  const _QueueSwipeBackground({required this.alignment});
+
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      color: colors.errorContainer,
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Icon(Icons.playlist_remove_rounded, color: colors.onErrorContainer),
     );
   }
 }

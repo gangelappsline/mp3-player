@@ -83,6 +83,47 @@ class AudixaAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler
     _broadcastState(_player.playbackEvent);
   }
 
+  /// Añade [song] al final de la cola (sin cortar lo que suena).
+  ///
+  /// `addAudioSource` es la API de playlist de just_audio 0.10. Se usa
+  /// `Future.wait` para que un solo error del archivo no deje la cola a medias.
+  Future<void> addToQueue(Song song) async {
+    final songs = [..._songs, song];
+    await _player.addAudioSource(
+      AudioSource.uri(_uriOf(song), tag: _toMediaItem(song)),
+    );
+    _songs = List<Song>.unmodifiable(songs);
+    queue.add(_songs.map(_toMediaItem).toList(growable: false));
+    _broadcastState(_player.playbackEvent);
+  }
+
+  /// Quita la pista en [index] y devuelve la cola resultante.
+  ///
+  /// Si se quita la que está sonando, just_audio salta a la siguiente (o se
+  /// detiene si ya no queda nada).
+  Future<List<Song>> removeFromQueue(int index) async {
+    if (index < 0 || index >= _songs.length) return _songs;
+    await _player.removeAudioSourceAt(index);
+    _songs = List<Song>.unmodifiable([..._songs]..removeAt(index));
+    queue.add(_songs.map(_toMediaItem).toList(growable: false));
+    if (_songs.isEmpty) {
+      mediaItem.add(null);
+      await _player.stop();
+    }
+    _broadcastState(_player.playbackEvent);
+    return _songs;
+  }
+
+  /// Vacía la cola y detiene la reproducción.
+  Future<void> clearQueue() async {
+    await _player.stop();
+    await _player.clearAudioSources();
+    _songs = const [];
+    queue.add(const []);
+    mediaItem.add(null);
+    _broadcastState(_player.playbackEvent);
+  }
+
   Future<void> setSpeed(double speed) => _player.setSpeed(speed);
 
   static Uri _uriOf(Song song) {

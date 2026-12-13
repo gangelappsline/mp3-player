@@ -119,6 +119,18 @@ class AppStrings {
         'Create a playlist to organize your music.',
       );
   String get addSongs => _t('Añadir canciones', 'Add songs');
+  String get songActions => _t('Opciones de la canción', 'Song options');
+  String get addToQueue => _t(
+        'Agregar a la cola de reproducción',
+        'Add to playback queue',
+      );
+  String get addedToQueue =>
+      _t('Agregada a la cola de reproducción', 'Added to the playback queue');
+  String get addToPlaylist => _t('Agregar a lista', 'Add to playlist');
+  String addedToPlaylist(String name) =>
+      _t('Agregada a «$name»', 'Added to “$name”');
+  String get queueNext => _t('Reproducir siguiente', 'Play next');
+  String get clearQueue => _t('Vaciar la cola', 'Clear queue');
   String get deletePlaylistTitle => _t('¿Eliminar la lista?', 'Delete playlist?');
   String get deletePlaylistBody => _t(
         'Solo se elimina la lista; tus archivos de audio no se tocan.',
