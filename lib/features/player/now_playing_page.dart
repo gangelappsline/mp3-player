@@ -6,6 +6,7 @@ import '../../core/format.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../services/favorites.dart';
+import '../../widgets/song_actions_sheet.dart';
 import '../../widgets/song_tile.dart';
 import 'player_provider.dart';
 
@@ -210,33 +211,116 @@ class NowPlayingPage extends ConsumerWidget {
     );
   }
 
-  /// Cola actual en una hoja inferior; tocar una pista salta a ella.
+  /// Selector de efectos en una hoja inferior (alternativa accesible al swipe).
+  void _showEffects(BuildContext context) {
+    final t = AppStrings.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(t.effectsTitle, style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final style in LiveStyle.values)
+                ChoiceChip(
+                  avatar: Icon(style.icon, size: 18),
+                  label: Text(style.label(t)),
+                  selected: style.index == _styleIndex,
+                  onSelected: (_) {
+                    _pages.animateToPage(
+                      style.index,
+                      duration: const Duration(milliseconds: 380),
+                      curve: Curves.easeOutCubic,
+                    );
+                    Navigator.of(context).pop();
+                  },
+                ),
+            ],
+          ),
+        ]),
+      ),
+    );
+  }
+
+  /// Cola actual en una hoja inferior: tocar una pista salta a ella y
+  /// deslizar a los lados (o el menú) la quita de la cola.
   void _showQueue(BuildContext context, WidgetRef ref) {
     final t = AppStrings.of(context);
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (_) => Consumer(
         builder: (context, ref, _) {
           final state = ref.watch(playerProvider);
+          final player = ref.read(playerProvider.notifier);
           return SizedBox(
-            height: MediaQuery.sizeOf(context).height * .6,
+            height: MediaQuery.sizeOf(context).height * .65,
             child: Column(children: [
-              Text(t.queue, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
+              ListTile(
+                title: Text(t.queue, style: Theme.of(context).textTheme.titleLarge),
+                subtitle: state.queue.isEmpty
+                    ? null
+                    : Text('${state.queue.length} ${t.songs}'),
+                trailing: state.queue.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: t.clearQueue,
+                        onPressed: player.clearQueue,
+                        icon: const Icon(Icons.delete_sweep_rounded),
+                      ),
+              ),
+              const Divider(height: 1),
               Expanded(
                 child: state.queue.isEmpty
                     ? Center(child: Text(t.queueEmpty))
                     : ListView.builder(
                         itemCount: state.queue.length,
-                        itemBuilder: (context, index) => SongTile(
-                          song: state.queue[index],
-                          selected: index == state.queueIndex,
-                          onTap: () async {
-                            await ref.read(audioHandlerProvider).skipToQueueItem(index);
-                            if (context.mounted) Navigator.of(context).pop();
-                          },
-                        ),
+                        itemBuilder: (context, index) {
+                          final song = state.queue[index];
+                          final current = index == state.queueIndex;
+                          return Dismissible(
+                            key: ValueKey('${song.id}-$index'),
+                            direction: DismissDirection.horizontal,
+                            onDismissed: (_) => player.removeFromQueue(index),
+                            background: const _QueueSwipeBackground(
+                              alignment: Alignment.centerLeft,
+                            ),
+                            secondaryBackground: const _QueueSwipeBackground(
+                              alignment: Alignment.centerRight,
+                            ),
+                            child: SongTile(
+                              song: song,
+                              selected: current,
+                              trailing: current
+                                  ? Text(
+                                      t.nowPlaying,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            color:
+                                                Theme.of(context).colorScheme.primary,
+                                          ),
+                                    )
+                                  : null,
+                              onTap: () => ref
+                                  .read(audioHandlerProvider)
+                                  .skipToQueueItem(index),
+                              onLongPress: () => showSongActions(
+                                context,
+                                ref,
+                                song,
+                                onPlay: () => player.playQueue([song]),
+                              ),
+                            ),
+                          );
+                        },
                       ),
               ),
             ]),
@@ -245,4 +329,246 @@ class NowPlayingPage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Fondo que aparece bajo una fila de la cola al deslizarla: deja claro que
+/// se va a quitar (y no a reproducir).
+class _QueueSwipeBackground extends StatelessWidget {
+  const _QueueSwipeBackground({required this.alignment});
+
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      color: colors.errorContainer,
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Icon(Icons.playlist_remove_rounded, color: colors.onErrorContainer),
+    );
+  }
+}
+
+/// Página deslizable con los efectos de la carátula.
+///
+/// Mientras se arrastra, la tarjeta se inclina en 3D y la siguiente asoma con
+/// un degradado a negro ("cover flow" minimalista).
+class _CoverPager extends StatelessWidget {
+  const _CoverPager({
+    required this.controller,
+    required this.clock,
+    required this.shape,
+    required this.playing,
+    required this.song,
+    required this.onPageChanged,
+  });
+
+  final PageController controller;
+  final BeatClock clock;
+  final SongShape shape;
+  final bool playing;
+  final Song song;
+  final ValueChanged<int> onPageChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return AspectRatio(
+      aspectRatio: 1,
+      child: PageView(
+        controller: controller,
+        onPageChanged: onPageChanged,
+        physics: const BouncingScrollPhysics(),
+        children: [
+          for (final style in LiveStyle.values)
+            _TiltCard(
+              controller: controller,
+              index: style.index,
+              child: AnimatedBuilder(
+                animation: clock,
+                builder: (context, _) => Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: [
+                      BoxShadow(
+                        color: colors.primary
+                            .withValues(alpha: .18 + .18 * clock.energy),
+                        blurRadius: 38 + 24 * clock.energy,
+                        spreadRadius: 2 * clock.energy,
+                        offset: const Offset(0, 18),
+                      ),
+                    ],
+                  ),
+                  child: LiveCover(
+                    clock: clock,
+                    shape: shape,
+                    style: style,
+                    playing: playing,
+                    title: song.title,
+                    artist: song.artist,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Inclina y encoge la tarjeta según lo lejos que esté del centro del carrusel.
+class _TiltCard extends StatelessWidget {
+  const _TiltCard({
+    required this.controller,
+    required this.index,
+    required this.child,
+  });
+
+  final PageController controller;
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, child) {
+        // La página actual puede ser fraccionaria mientras se arrastra.
+        final page = controller.hasClients
+            ? (controller.page ?? controller.initialPage.toDouble())
+            : controller.initialPage.toDouble();
+        final delta = (page - index).clamp(-1.5, 1.5);
+        return Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, .0012)
+            ..rotateY(delta * .35)
+            ..scale(1 - .06 * delta.abs()),
+          child: Opacity(opacity: (1 - .25 * delta.abs()).clamp(0.0, 1.0)),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+/// Bolitas de posición del carrusel de efectos.
+class _EffectDots extends StatelessWidget {
+  const _EffectDots({required this.current, required this.onSelected});
+
+  final int current;
+  final ValueChanged<int> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < LiveStyle.values.length; i++)
+          GestureDetector(
+            onTap: () => onSelected(i),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              height: 6,
+              width: i == current ? 22 : 6,
+              decoration: BoxDecoration(
+                color: i == current
+                    ? colors.primary
+                    : colors.onSurface.withValues(alpha: .22),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Botón de play con pulso: late al ritmo cuando está reproduciendo.
+class _PlayButton extends StatelessWidget {
+  const _PlayButton({required this.playing, required this.onPressed});
+
+  final bool playing;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return TweenAnimationBuilder<double>(
+      // Al pausar, "late" mientras se encoge hasta su tamaño normal.
+      tween: Tween(begin: playing ? 1.03 : 1.035, end: 1),
+      duration: Duration(milliseconds: playing ? 1100 : 240),
+      curve: playing ? Curves.easeInOut : Curves.easeOutBack,
+      builder: (context, scale, child) =>
+          Transform.scale(scale: scale, child: child),
+      child: FilledButton(
+        onPressed: onPressed,
+        style: FilledButton.styleFrom(
+          shape: const CircleBorder(),
+          padding: const EdgeInsets.all(20),
+          backgroundColor: colors.primary,
+          foregroundColor: colors.onPrimary,
+          elevation: playing ? 6 : 0,
+          shadowColor: colors.primary.withValues(alpha: .5),
+        ),
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 180),
+          transitionBuilder: (child, animation) => ScaleTransition(
+            scale: animation,
+            child: FadeTransition(opacity: animation, child: child),
+          ),
+          child: Icon(
+            playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            key: ValueKey(playing),
+            size: 38,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pequeño "pop" al marcar/desmarcar el corazón.
+class _HeartBurst extends StatefulWidget {
+  const _HeartBurst({required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  State<_HeartBurst> createState() => _HeartBurstState();
+}
+
+class _HeartBurstState extends State<_HeartBurst>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1, end: 1.45), weight: 30),
+    TweenSequenceItem(tween: Tween(begin: 1.45, end: 1), weight: 70),
+  ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
+
+  @override
+  void didUpdateWidget(covariant _HeartBurst oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active) _controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ScaleTransition(
+        scale: _scale,
+        child: widget.child,
+      );
 }

@@ -127,6 +127,57 @@ class PlayerController extends Notifier<PlayerState> {
     });
   }
 
+  /// Añade [song] al final de la cola sin cortar la reproducción.
+  ///
+  /// Si aún no hay cola, la prepara y empieza a sonar (es lo que espera el
+  /// usuario al pedir "agregar a la cola" sin nada reproduciéndose).
+  Future<void> enqueue(Song song, {bool autoPlay = false}) async {
+    if (!state.hasQueue) {
+      await playQueue([song]);
+      return;
+    }
+
+    // La UI se actualiza al instante; si el motor falla, `_guard` publica el
+    // error y el siguiente evento de reproducción resincroniza el estado.
+    state = state.copyWith(queue: [...state.queue, song], clearError: true);
+
+    await _guard(() => _handler.addToQueue(song));
+    if (autoPlay) await _guard(_handler.play);
+  }
+
+  /// Añade varias canciones al final de la cola, en orden.
+  Future<void> enqueueAll(List<Song> songs, {bool autoPlay = false}) async {
+    if (songs.isEmpty) return;
+    if (!state.hasQueue) {
+      await playQueue(songs);
+      return;
+    }
+    state = state.copyWith(queue: [...state.queue, ...songs], clearError: true);
+    await _guard(() async {
+      for (final song in songs) {
+        await _handler.addToQueue(song);
+      }
+    });
+    if (autoPlay) await _guard(_handler.play);
+  }
+
+  /// Quita la pista [index] de la cola (y el motor salta si era la actual).
+  Future<void> removeFromQueue(int index) async {
+    if (index < 0 || index >= state.queue.length) return;
+    await _guard(() async {
+      // No se usa la cola del motor: si quitar la pista falla, el estado de la
+      // UI no debe quedarse mostrando una cola que ya no suena.
+      await _handler.removeFromQueue(index);
+    });
+    state = state.copyWith(queue: _handler.songs);
+  }
+
+  /// Vacía la cola y detiene la reproducción.
+  Future<void> clearQueue() async {
+    await _guard(_handler.clearQueue);
+    state = state.copyWith(queue: const [], queueIndex: 0, playing: false);
+  }
+
   Future<void> togglePlay() =>
       _guard(state.playing ? _handler.pause : _handler.play);
 

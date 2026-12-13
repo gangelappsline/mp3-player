@@ -7,6 +7,7 @@ import '../../services/favorites.dart';
 import '../../services/library.dart';
 import '../../services/local_store.dart';
 import '../../services/playlists.dart';
+import '../../widgets/song_actions_sheet.dart';
 import '../../widgets/song_tile.dart';
 import '../player/player_provider.dart';
 
@@ -168,6 +169,14 @@ class _PlaylistSheet extends ConsumerWidget {
                       child: SongTile(
                         song: songs[i],
                         onTap: () => ref.read(playerProvider.notifier).playQueue(songs, startIndex: i),
+                        onLongPress: () => showSongActions(
+                          context,
+                          ref,
+                          songs[i],
+                          onPlay: () => ref
+                              .read(playerProvider.notifier)
+                              .playQueue(songs, startIndex: i),
+                        ),
                       ),
                     ),
                   ),
@@ -250,6 +259,14 @@ class _FavoritesSheet extends ConsumerWidget {
                     itemBuilder: (context, index) => SongTile(
                       song: songs[index],
                       onTap: () => ref.read(playerProvider.notifier).playQueue(songs, startIndex: index),
+                      onLongPress: () => showSongActions(
+                        context,
+                        ref,
+                        songs[index],
+                        onPlay: () => ref
+                            .read(playerProvider.notifier)
+                            .playQueue(songs, startIndex: index),
+                      ),
                     ),
                   ),
           ),

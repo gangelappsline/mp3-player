@@ -9,12 +9,17 @@ class SongTile extends StatelessWidget {
     super.key,
     required this.song,
     required this.onTap,
+    this.onLongPress,
     this.trailing,
     this.selected = false,
   });
 
   final Song song;
   final VoidCallback onTap;
+
+  /// Mantener pulsada la fila (por defecto, la biblioteca muestra las acciones
+  /// de la canción). Si es `null`, [ListTile] no se hace "pulsable largo".
+  final VoidCallback? onLongPress;
 
   /// Widget a la derecha (por ejemplo un botón). Por defecto muestra la duración.
   final Widget? trailing;
@@ -26,6 +31,7 @@ class SongTile extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return ListTile(
       onTap: onTap,
+      onLongPress: onLongPress,
       selected: selected,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       leading: Container(

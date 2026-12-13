@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/strings.dart';
 import '../../data/song.dart';
 import '../../services/library.dart';
+import '../../widgets/song_actions_sheet.dart';
 import '../../widgets/song_tile.dart';
 import '../player/player_provider.dart';
 
@@ -141,6 +142,15 @@ class _SongList extends ConsumerWidget {
       itemBuilder: (context, index) => SongTile(
         song: songs[index],
         onTap: () => ref.read(playerProvider.notifier).playQueue(songs, startIndex: index),
+        // Mantener pulsada una fila abre las acciones (cola, favoritos, listas).
+        onLongPress: () => showSongActions(
+          context,
+          ref,
+          songs[index],
+          onPlay: () => ref
+              .read(playerProvider.notifier)
+              .playQueue(songs, startIndex: index),
+        ),
       ),
     );
   }

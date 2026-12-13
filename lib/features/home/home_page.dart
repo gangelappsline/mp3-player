@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../data/song.dart';
 import '../../services/library.dart';
 import '../../widgets/brand_mark.dart';
+import '../../widgets/song_actions_sheet.dart';
 import '../../widgets/song_tile.dart';
 import '../player/player_provider.dart';
 
@@ -72,7 +73,17 @@ class _HomeContent extends ConsumerWidget {
               padding: const EdgeInsets.all(28),
               child: Text(t.noSongsBody, textAlign: TextAlign.center),
             ),
-          for (final song in recent) SongTile(song: song, onTap: () => play(song)),
+          for (final song in recent)
+            SongTile(
+              song: song,
+              onTap: () => play(song),
+              onLongPress: () => showSongActions(
+                context,
+                ref,
+                song,
+                onPlay: () => play(song),
+              ),
+            ),
           const SizedBox(height: 12),
           Wrap(spacing: 10, runSpacing: 10, children: [
             _Shortcut(icon: Icons.album_rounded, label: t.albums, onTap: () => onNavigate(1)),
