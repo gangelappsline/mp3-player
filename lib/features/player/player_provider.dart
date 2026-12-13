@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/audio_handler.dart';
 import '../../data/song.dart';
+import 'beat.dart';
 
 /// Se sobreescribe en `main()` con el handler ya iniciado por audio_service.
 /// Las pruebas pueden pasar un doble.
@@ -171,3 +172,9 @@ class PlayerController extends Notifier<PlayerState> {
 
 final playerProvider =
     NotifierProvider<PlayerController, PlayerState>(PlayerController.new);
+
+/// Forma visual (tempo y patrones) de una canción. Es estable por `Song.id`,
+/// así que la misma pista dibuja siempre el mismo patrón.
+final songShapeProvider = Provider.family<SongShape, int>(
+  (ref, id) => SongShape.forSong(id),
+);

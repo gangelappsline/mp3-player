@@ -50,7 +50,10 @@ lib/
   features/                 Pantallas, una carpeta por pestaña
     home/home_page.dart     Inicio + solicitud de permiso
     library/library_page.dart  Canciones, álbumes, artistas y búsqueda
-    player/now_playing_page.dart, mini_player.dart, player_provider.dart
+    player/now_playing_page.dart  Reproductor + carátula deslizable con efectos
+    player/live_cover.dart  Los 5 efectos visuales (CustomPainter)
+    player/beat.dart        Pulso sincronizado con la música (Beat, SongShape, BeatClock)
+    player/mini_player.dart, player_provider.dart
     playlists/playlists_page.dart  Favoritos y listas
     equalizer/equalizer_page.dart
     settings/settings_page.dart
@@ -99,7 +102,61 @@ Si cambias el logo, reemplaza `assets/branding/audixa_logo.png` y vuelve a
 ejecutar el script. El icono de la notificación debe ser una **silueta plana**
 (Android la pinta de blanco a 24 dp); por eso es un vector aparte.
 
-## 4. Cómo modificar cosas (recetas)
+## 4. Carátula animada (Now Playing)
+
+La carátula de "Reproduciendo" no es una imagen: es un `CustomPainter` que se
+redibuja con el pulso de la canción y **se desliza en horizontal** para cambiar
+de efecto.
+
+| Gestos / controles | Qué hace |
+| --- | --- |
+| Swipe izquierda / derecha sobre la carátula | Pasa al siguiente / anterior efecto (se inclina en 3D al arrastrar) |
+| Bolitas bajo la carátula | Salta a un efecto concreto |
+| Icono de la barra superior | Abre la hoja "Efectos visuales" (alternativa accesible al swipe) |
+
+Vista previa de los cinco: `docs/now_playing_effects_preview.png`.
+
+Efectos (`lib/features/player/live_cover.dart`):
+
+1. **Vinilo** — disco girando (~5 s/vuelta) con surcos, destello y etiqueta
+   degradada; el título va fijo encima.
+2. **Ondas** — tres ondas orgánicas que salen del centro en cada golpe, con
+   radios de audio alrededor.
+3. **Órbitas** — estrellas que se encienden con el golpe y siete planetas
+   orbitando a velocidades distintas.
+4. **Ecualizador** — 32 barras radiales + onda senoidal central.
+5. **Portada** — el título grande con un anillo que late.
+
+### Cómo reacciona a la música
+
+`just_audio` reproduce audio local y **no** expone forma de onda ni FFT, así que
+no hay amplitud real. `beat.dart` genera un pulso a partir de la posición del
+motor:
+
+- `Beat.at(position, bpm)` → envolvente con caída rápida en cada golpe.
+- `SongShape.forSong(id)` → tempo (84–132 BPM) y patrones **estables por
+  canción** (el `Random` se siembra con `Song.id`), así cada pista tiene su
+  propio ritmo visual y no cambia al volver a ella.
+- `BeatClock` → interpola entre las actualizaciones de `PlayerController`
+  (cada 250 ms) a 60 fps con un `Ticker`, y reancla al hacer *seek*, cambiar de
+  pista o pausar. El ticker **solo corre mientras suena música**, y respeta
+  `MediaQuery.disableAnimations` (accesibilidad).
+
+Cuando exista amplitud real, el único cambio necesario es alimentar
+`BeatClock.energy` con ella (o multiplicar la envolvente por un factor medido)
+y añadir la fuente en `_onTick`.
+
+### Recetas
+
+| Quiero… | Dónde |
+| --- | --- |
+| Añadir un efecto | Un valor en `LiveStyle`, su `icon`/`label` en `live_cover.dart`, una rama en `paint` y su `_paintX` |
+| Traducir los nombres de los efectos | `core/strings.dart` (`effectVinyl`, `effectRipple`, …) |
+| Cambiar el tempo visual | `SongShape.forSong` (rango de BPM) |
+| Que las animaciones se muevan más/menos | `SongShape.barHeight` y las constantes de cada `_paintX` |
+| Mover la carátula a otra pantalla | `LiveCover` + `BeatClock` son independientes de `NowPlayingPage` |
+
+## 5. Cómo modificar cosas (recetas)
 
 | Quiero… | Dónde |
 | --- | --- |
@@ -115,7 +172,7 @@ ejecutar el script. El icono de la notificación debe ser una **silueta plana**
 | Cambiar una lista de reproducción | `services/playlists.dart` |
 | Ecualizador | `services/equalizer.dart` + `features/equalizer/equalizer_page.dart` |
 
-## 5. Decisiones que conviene conocer
+## 6. Decisiones que conviene conocer
 
 * **Un modelo, varios estados.** `Song` es inmutable y se guarda como `Map` en
   Hive. Favoritos y listas guardan solo `id`, así que nunca quedan
@@ -141,7 +198,7 @@ ejecutar el script. El icono de la notificación debe ser una **silueta plana**
 * **Errores visibles.** Si una pista no se puede abrir (archivo movido,
   corrupto), `NowPlayingPage` muestra un aviso en vez de fallar en silencio.
 
-## 6. Android
+## 7. Android
 
 * `minSdk 21`, `targetSdk 35`, Kotlin 2.1 y AGP 8.7.
 * Permisos: `READ_MEDIA_AUDIO` (13+), `READ_EXTERNAL_STORAGE` (≤12),
@@ -153,13 +210,15 @@ ejecutar el script. El icono de la notificación debe ser una **silueta plana**
 * `android:name="${applicationName}"` lo sustituye el plugin de Flutter en el
   build; no hay que rellenarlo a mano.
 
-## 7. Pruebas
+## 8. Pruebas
 
 ```bash
 flutter test
 ```
 
 * `test/song_test.dart`: serialización de `Song` y formato de duraciones.
+* `test/beat_test.dart`: pulso (`Beat`), patrones estables por canción
+  (`SongShape`) y orden de los efectos.
 * `test/player_state_test.dart`: lógica pura de `PlayerState` (pista actual,
   saltos, repetición, `copyWith`).
 
@@ -167,7 +226,7 @@ Los tests actuales no necesitan dispositivo ni plugins de Android. Para probar
 la UI con un reproductor falso se puede sobreescribir `audioHandlerProvider` con
 un doble de `AudixaAudioHandler`.
 
-## 8. Pendientes
+## 9. Pendientes
 
 Cosas que **no** están implementadas (aparecen en la UI como tal, sin simularlas):
 
@@ -188,7 +247,7 @@ Cosas que **no** están implementadas (aparecen en la UI como tal, sin simularla
 7. **Firma de release.** `android/app/build.gradle` usa la firma de debug a
    propósito; configura un keystore propio antes de publicar.
 
-## 9. Cómo probar el motor de audio en un test
+## 10. Cómo probar el motor de audio en un test
 
 `audioHandlerProvider` se sobreescribe en `main()`, así que cualquier test de UI
 puede inyectar un doble sin tocar Android:
@@ -204,7 +263,7 @@ await tester.pumpWidget(ProviderScope(
 `LocalStore` también es un `Provider`, así que se puede sustituir por una
 implementación en memoria para probar favoritos y listas.
 
-## 10. Publicar en Play Store (resumen)
+## 11. Publicar en Play Store (resumen)
 
 1. Crea un keystore fuera del repositorio y guárdalo en `android/key.properties`
    (ya está en `.gitignore`).

@@ -141,6 +141,16 @@ class AppStrings {
       );
   String version(String value) => 'Audixa $value';
 
+  // Efectos de la carátula (Now Playing)
+  String get effectsTitle => _t('Efectos visuales', 'Visual effects');
+  String get effectsHint =>
+      _t('Desliza la carátula', 'Swipe the artwork');
+  String get effectVinyl => _t('Vinilo', 'Vinyl');
+  String get effectRipple => _t('Ondas', 'Ripples');
+  String get effectOrbit => _t('Órbitas', 'Orbits');
+  String get effectBars => _t('Ecualizador', 'Equalizer');
+  String get effectCover => _t('Portada', 'Cover');
+
   // Ecualizador
   String get equalizerEnabled => _t('Activar ecualizador', 'Enable equalizer');
   String get preset => _t('Preset', 'Preset');
