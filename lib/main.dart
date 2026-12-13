@@ -27,10 +27,9 @@ Future<void> main() async {
   final settings = await Settings.load();
   final handler = await AudioService.init(
     builder: SonataAudioHandler.new,
-    config:  AudioServiceConfig(
+    config: const AudioServiceConfig(
       androidNotificationChannelId: 'app.sonata.audio',
       androidNotificationChannelName: 'Sonata · reproducción',
-      androidNotificationOngoing: true,
       androidStopForegroundOnPause: false,
       androidNotificationIcon: 'drawable/ic_sonata',
     ),
@@ -56,6 +55,7 @@ class SonataApp extends ConsumerWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ref.watch(themeModeProvider),
+      localizationsDelegates: AppStrings.localizationsDelegates,
       supportedLocales: AppStrings.supportedLocales,
       home: const AppShell(),
     );

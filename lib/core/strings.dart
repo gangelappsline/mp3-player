@@ -15,7 +15,7 @@ class AppStrings {
   static const supportedLocales = [Locale('es'), Locale('en')];
 
   /// `flutter_localizations` (Material, Cupertino, widgets) más [AppStrings].
-  static const localizationsDelegates = [
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = [
     _StringsDelegate(),
     GlobalMaterialLocalizations.delegate,
     GlobalWidgetsLocalizations.delegate,
