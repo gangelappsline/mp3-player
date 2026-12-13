@@ -29,7 +29,6 @@ DENSITIES = {
     'xxhdpi': 144,
     'xxxhdpi': 192,
 }
-SIZES = (48, 72, 96, 144, 192, 512)
 
 
 def radial_background(size: int) -> Image.Image:
