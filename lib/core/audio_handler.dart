@@ -13,8 +13,8 @@ import '../data/song.dart';
 ///
 /// Referencia de la API usada (just_audio 0.10.x):
 /// https://pub.dev/documentation/just_audio/latest/just_audio/AudioPlayer-class.html
-class SonataAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
-  SonataAudioHandler() {
+class AudixaAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler {
+  AudixaAudioHandler() {
     // En just_audio 0.10 los errores llegan por `errorStream` (PlayerException);
     // `playbackEventStream.onError` ya no se usa.
     _player.errorStream.listen((PlayerException error) => onError?.call(error));

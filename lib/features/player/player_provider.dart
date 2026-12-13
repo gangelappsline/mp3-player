@@ -8,7 +8,7 @@ import '../../data/song.dart';
 
 /// Se sobreescribe en `main()` con el handler ya iniciado por audio_service.
 /// Las pruebas pueden pasar un doble.
-final audioHandlerProvider = Provider<SonataAudioHandler>((ref) {
+final audioHandlerProvider = Provider<AudixaAudioHandler>((ref) {
   throw UnimplementedError('audioHandlerProvider se sobreescribe en main()');
 });
 
@@ -71,12 +71,12 @@ class PlayerState {
       );
 }
 
-/// Une los eventos del `SonataAudioHandler` en un único estado de Riverpod y
+/// Une los eventos del `AudixaAudioHandler` en un único estado de Riverpod y
 /// expone las acciones que usa la UI.
 class PlayerController extends Notifier<PlayerState> {
   Timer? _ticker;
 
-  SonataAudioHandler get _handler => ref.read(audioHandlerProvider);
+  AudixaAudioHandler get _handler => ref.read(audioHandlerProvider);
 
   @override
   PlayerState build() {

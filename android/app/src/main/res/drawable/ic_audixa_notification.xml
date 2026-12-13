@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icono de la notificación de Audixa.
+     Android lo pinta como una silueta plana (blanca) a 24dp, así que aquí
+     solo importan la forma y el relleno: la onda de audio del logo.
+     No uses el logo completo: sus degradados se pierden en la notificación. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M5,9.8 L5,14.2 M9.8,6.6 L9.8,17.4 M14.6,8.6 L14.6,15.4 M19.4,10.6 L19.4,13.4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round" />
+</vector>

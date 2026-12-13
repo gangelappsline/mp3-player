@@ -1,4 +1,4 @@
-# Sonata — reproductor de música local (Android)
+# Audixa — reproductor de música local (Android)
 
 App Flutter para reproducir la música que ya tienes en el teléfono. Este README
 está pensado para que cualquiera pueda entender el código en diez minutos y
@@ -55,6 +55,7 @@ lib/
     equalizer/equalizer_page.dart
     settings/settings_page.dart
   widgets/song_tile.dart    Fila de canción reutilizada
+  widgets/brand_mark.dart   Triángulo con onda del logo (dibujado, sin PNG)
 ```
 
 Cómo encaja todo:
@@ -66,15 +67,46 @@ UI (features/)  →  providers (services/ y player_provider.dart)  →  audio_ha
 * Los widgets **nunca** hablan con Android ni con el disco: leen providers de
   Riverpod y llaman a sus métodos.
 * `LocalStore` es el único sitio que conoce las claves guardadas.
-* `SonataAudioHandler` es el único sitio que conoce `just_audio`.
+* `AudixaAudioHandler` es el único sitio que conoce `just_audio`.
 
-## 3. Cómo modificar cosas (recetas)
+## 3. Marca e iconos
+
+Todo lo visual de la marca vive en `assets/branding/` y `lib/core/theme.dart`:
+
+| Elemento | Archivo |
+| --- | --- |
+| Logo original (1600×1600) | `assets/branding/audixa_logo.png` |
+| Icono generado para la UI | `assets/branding/audixa_icon.png` |
+| Paleta y degradado | `lib/core/theme.dart` (`violet`, `magenta`, `cyan`, `brandGradient`) |
+| Marca dibujada (triángulo + onda) | `lib/widgets/brand_mark.dart` |
+| Iconos de Android | `android/app/src/main/res/mipmap-*` |
+| Icono de la notificación | `android/app/src/main/res/drawable/ic_audixa_notification.xml` |
+
+Los iconos de Android **no se editan a mano**: salen del logo con
+
+```bash
+pip install pillow
+python3 tool/generate_icons.py
+```
+
+El script escribe `mipmap-mdpi…xxxhdpi/ic_launcher{,_round,_foreground,_monochrome}.png`
+(48 → 192 px) y el `ic_launcher.png` que usa la UI. Los iconos adaptativos
+(Android 8+) están en `mipmap-anydpi-v26/ic_launcher.xml` con fondo
+`@color/ic_launcher_background` y capa frontal; Android 13+ usa la capa
+`monochrome` para los iconos temáticos.
+
+Si cambias el logo, reemplaza `assets/branding/audixa_logo.png` y vuelve a
+ejecutar el script. El icono de la notificación debe ser una **silueta plana**
+(Android la pinta de blanco a 24 dp); por eso es un vector aparte.
+
+## 4. Cómo modificar cosas (recetas)
 
 | Quiero… | Dónde |
 | --- | --- |
 | Cambiar un texto o traducirlo | `core/strings.dart` (añade el getter y úsalo con `AppStrings.of(context)`) |
 | Añadir un idioma | `AppStrings.supportedLocales` + las ramas `_t('es', 'en')` |
 | Cambiar colores o tipografías | `core/theme.dart` |
+| Cambiar el logo o los iconos | `assets/branding/` + `python3 tool/generate_icons.py` |
 | Añadir un campo a las canciones | `data/song.dart` (constructor, `toJson`, `fromJson`) y `LibraryService._toSong` |
 | Cambiar cómo se filtra la biblioteca | `LibraryController._state()` en `services/library.dart` |
 | Añadir un ajuste nuevo | `services/settings.dart` (`Settings`, `copyWith`, `load`, clave `static const`) |
@@ -83,7 +115,7 @@ UI (features/)  →  providers (services/ y player_provider.dart)  →  audio_ha
 | Cambiar una lista de reproducción | `services/playlists.dart` |
 | Ecualizador | `services/equalizer.dart` + `features/equalizer/equalizer_page.dart` |
 
-## 4. Decisiones que conviene conocer
+## 5. Decisiones que conviene conocer
 
 * **Un modelo, varios estados.** `Song` es inmutable y se guarda como `Map` en
   Hive. Favoritos y listas guardan solo `id`, así que nunca quedan
@@ -109,7 +141,7 @@ UI (features/)  →  providers (services/ y player_provider.dart)  →  audio_ha
 * **Errores visibles.** Si una pista no se puede abrir (archivo movido,
   corrupto), `NowPlayingPage` muestra un aviso en vez de fallar en silencio.
 
-## 5. Android
+## 6. Android
 
 * `minSdk 21`, `targetSdk 35`, Kotlin 2.1 y AGP 8.7.
 * Permisos: `READ_MEDIA_AUDIO` (13+), `READ_EXTERNAL_STORAGE` (≤12),
@@ -121,7 +153,7 @@ UI (features/)  →  providers (services/ y player_provider.dart)  →  audio_ha
 * `android:name="${applicationName}"` lo sustituye el plugin de Flutter en el
   build; no hay que rellenarlo a mano.
 
-## 6. Pruebas
+## 7. Pruebas
 
 ```bash
 flutter test
@@ -133,9 +165,9 @@ flutter test
 
 Los tests actuales no necesitan dispositivo ni plugins de Android. Para probar
 la UI con un reproductor falso se puede sobreescribir `audioHandlerProvider` con
-un doble de `SonataAudioHandler`.
+un doble de `AudixaAudioHandler`.
 
-## 7. Pendientes
+## 8. Pendientes
 
 Cosas que **no** están implementadas (aparecen en la UI como tal, sin simularlas):
 
@@ -156,13 +188,13 @@ Cosas que **no** están implementadas (aparecen en la UI como tal, sin simularla
 7. **Firma de release.** `android/app/build.gradle` usa la firma de debug a
    propósito; configura un keystore propio antes de publicar.
 
-## 8. Cómo probar el motor de audio en un test
+## 9. Cómo probar el motor de audio en un test
 
 `audioHandlerProvider` se sobreescribe en `main()`, así que cualquier test de UI
 puede inyectar un doble sin tocar Android:
 
 ```dart
-final handler = FakeAudioHandler(); // extiende SonataAudioHandler o BaseAudioHandler
+final handler = FakeAudioHandler(); // extiende AudixaAudioHandler o BaseAudioHandler
 await tester.pumpWidget(ProviderScope(
   overrides: [audioHandlerProvider.overrideWithValue(handler)],
   child: const MaterialApp(home: NowPlayingPage()),
@@ -172,7 +204,7 @@ await tester.pumpWidget(ProviderScope(
 `LocalStore` también es un `Provider`, así que se puede sustituir por una
 implementación en memoria para probar favoritos y listas.
 
-## 9. Publicar en Play Store (resumen)
+## 10. Publicar en Play Store (resumen)
 
 1. Crea un keystore fuera del repositorio y guárdalo en `android/key.properties`
    (ya está en `.gitignore`).

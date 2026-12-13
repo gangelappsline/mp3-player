@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sonata_player/core/format.dart';
-import 'package:sonata_player/data/song.dart';
+import 'package:audixa_player/core/format.dart';
+import 'package:audixa_player/data/song.dart';
 
 void main() {
   group('Song', () {

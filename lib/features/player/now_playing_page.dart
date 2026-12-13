@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
 import '../../core/strings.dart';
+import '../../core/theme.dart';
 import '../../services/favorites.dart';
 import '../../widgets/song_tile.dart';
 import 'player_provider.dart';
@@ -78,11 +79,7 @@ class NowPlayingPage extends ConsumerWidget {
                         child: Container(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(28),
-                            gradient: LinearGradient(
-                              colors: [colors.primaryContainer, colors.tertiaryContainer],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
+                            gradient: AppTheme.brandGradient,
                             boxShadow: [
                               BoxShadow(
                                 color: colors.primary.withValues(alpha: .16),
@@ -91,7 +88,7 @@ class NowPlayingPage extends ConsumerWidget {
                               ),
                             ],
                           ),
-                          child: const Icon(Icons.album_rounded, size: 160),
+                          child: const Icon(Icons.album_rounded, size: 160, color: AppTheme.onBrand),
                         ),
                       ),
                       const SizedBox(height: 24),
