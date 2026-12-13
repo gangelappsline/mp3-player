@@ -267,7 +267,7 @@ class _LivePainter extends CustomPainter {
     canvas.drawCircle(c, s * .14, Paint()..shader = core);
 
     for (var i = 0; i < shape.bars; i += 2) {
-      final angle = (i / shape.bars) * math.tan(clock.musicSeconds) + clock.musicSeconds * .35;
+      final angle = (i / shape.bars) * math.tau + clock.musicSeconds * .35;
       final height = shape.barHeight(i, time: clock.musicSeconds, energy: clock.energy);
       final inner = s * .17;
       final outer = inner + s * .13 * height;
@@ -288,7 +288,7 @@ class _LivePainter extends CustomPainter {
     final path = Path();
     const points = 72;
     for (var i = 0; i <= points; i++) {
-      final a = i / points * math.tan(t);
+      final a = i / points * math.tau;
       final wobble = 1 +
           .07 * math.sin(a * 3 + t * 1.7) +
           .05 * math.sin(a * 5 - t * 1.1);
@@ -386,7 +386,7 @@ class _LivePainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeWidth = math.max(2.0, s * .012);
     for (var i = 0; i < bars; i++) {
-      final angle = i / bars * math.tan(t) - math.pi / 2;
+      final angle = i / bars * math.tau - math.pi / 2;
       final height = shape.barHeight(i, time: t, energy: clock.energy);
       final inner = s * .16;
       final outer = inner + s * .30 * height;
