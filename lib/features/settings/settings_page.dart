@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/strings.dart';
 import '../../services/library.dart';
 import '../../services/settings.dart';
+import '../equalizer/equalizer_page.dart';
 
 /// Apariencia, reproducción y datos de la biblioteca.
 class SettingsPage extends ConsumerWidget {
@@ -28,6 +29,17 @@ class SettingsPage extends ConsumerWidget {
           }),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _pickTheme(context, controller, settings.theme, t),
+        ),
+      ]),
+      _Section(title: t.equalizer, children: [
+        ListTile(
+          leading: const Icon(Icons.equalizer_rounded),
+          title: Text(t.equalizer),
+          subtitle: Text(t.equalizerNote, maxLines: 2, overflow: TextOverflow.ellipsis),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const EqualizerPage()),
+          ),
         ),
       ]),
       _Section(title: t.playback, children: [

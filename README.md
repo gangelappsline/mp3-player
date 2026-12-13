@@ -23,7 +23,22 @@ flutter run         # en un teléfono o emulador Android
 Al abrir, concede el permiso de audio. Para comprobar la reproducción en segundo
 plano, dale play, sal de la app y usa la notificación.
 
-## 2. Cómo está organizado
+## 2. Qué descarga y qué no (importante)
+
+Audixa **no** descarga audio de YouTube, Spotify ni similares. Descargar su
+audio incumple sus términos de servicio y, en México, la Ley Federal del Derecho
+de Autor: la «copia privada» no ampara obtener el archivo saltándose la
+plataforma. Por eso la pestaña **Descubrir** busca solo en catálogos con
+licencia abierta:
+
+| Fuente | Cómo se usa | Licencia |
+| --- | --- | --- |
+| Internet Archive (`archive.org`) | API pública `advancedsearch.php` + `metadata/` | Creative Commons / dominio público, por elemento |
+
+Lo que sí se puede hacer legalmente: buscar en catálogos abiertos, descargar,
+reproducir y conservar esos archivos en el teléfono.
+
+## 3. Cómo está organizado
 
 El código está en `lib/` con una sola responsabilidad por archivo. No hay capas
 `data/domain/presentation` ni subcarpetas de un archivo: el árbol completo cabe
@@ -46,6 +61,8 @@ lib/
     favorites.dart          Favoritos (Set<int> de ids)
     playlists.dart          CRUD de listas
     equalizer.dart          Ajustes del ecualizador
+    catalog.dart            Búsqueda en Internet Archive (API pública, sin clave)
+    downloads.dart          Descarga a disco + estado de las descargas
     settings.dart           Tema y duración mínima (SharedPreferences)
   features/                 Pantallas, una carpeta por pestaña
     home/home_page.dart     Inicio + solicitud de permiso
@@ -56,6 +73,7 @@ lib/
     player/mini_player.dart, player_provider.dart
     playlists/playlists_page.dart  Favoritos y listas
     equalizer/equalizer_page.dart
+    discover/discover_page.dart  Búsqueda en el catálogo libre + descarga
     settings/settings_page.dart
   widgets/song_tile.dart    Fila de canción reutilizada
   widgets/brand_mark.dart   Triángulo con onda del logo (dibujado, sin PNG)
@@ -72,7 +90,34 @@ UI (features/)  →  providers (services/ y player_provider.dart)  →  audio_ha
 * `LocalStore` es el único sitio que conoce las claves guardadas.
 * `AudixaAudioHandler` es el único sitio que conoce `just_audio`.
 
-## 3. Marca e iconos
+## 4. Descubrir (catálogo y descargas)
+
+Pestaña **Descubrir** (`lib/features/discover/discover_page.dart`):
+
+1. Se escribe un artista, álbum o género (hay sugerencias al abrir).
+2. `ArchiveCatalog` busca en las colecciones `netlabels`, `audio_music` y
+   `opensource_audio`, y pide los metadatos de cada resultado para obtener la
+   URL del **MP3/OGG** (se prefiere MP3 porque cualquier Android lo reproduce).
+3. Cada tarjeta muestra título, artista, **licencia** y duración, con un botón
+   de descarga y progreso real (`DownloadsController`).
+4. Al terminar, el botón se convierte en *Reproducir*, se avisa con un SnackBar
+   y la pista queda en la biblioteca.
+
+Los archivos se guardan en `<documentos de la app>/Audixa/`. No se usa la
+carpeta pública `Música/` porque desde Android 10 una app no puede escribir ahí
+sin SAF o MediaStore. Para que las pistas aparezcan en la biblioteca aunque
+MediaStore no las indexe, `DownloadsController` guarda cada descarga en
+`library/downloaded_songs` (Hive) y `LibraryController` las une a lo escaneado,
+sin duplicar las que sí indexó MediaStore.
+
+| Quiero… | Dónde |
+| --- | --- |
+| Añadir otra fuente (p. ej. Jamendo) | Un servicio con la misma forma que `ArchiveCatalog` y una pestaña o filtro en Descubrir |
+| Cambiar en qué colecciones busca | `ArchiveCatalog.collections` |
+| Cambiar la carpeta o el nombre del archivo | `LibraryDownloader.targetDirectory` y `fileNameFor` |
+| Cambiar cuántos resultados se piden | `CatalogTrack search(..., limit:)` (por defecto 12; cada resultado es una petición de metadatos) |
+
+## 5. Marca e iconos
 
 Todo lo visual de la marca vive en `assets/branding/` y `lib/core/theme.dart`:
 
@@ -102,7 +147,7 @@ Si cambias el logo, reemplaza `assets/branding/audixa_logo.png` y vuelve a
 ejecutar el script. El icono de la notificación debe ser una **silueta plana**
 (Android la pinta de blanco a 24 dp); por eso es un vector aparte.
 
-## 4. Carátula animada (Now Playing)
+## 6. Carátula animada (Now Playing)
 
 La carátula de "Reproduciendo" no es una imagen: es un `CustomPainter` que se
 redibuja con el pulso de la canción y **se desliza en horizontal** para cambiar
@@ -156,7 +201,7 @@ y añadir la fuente en `_onTick`.
 | Que las animaciones se muevan más/menos | `SongShape.barHeight` y las constantes de cada `_paintX` |
 | Mover la carátula a otra pantalla | `LiveCover` + `BeatClock` son independientes de `NowPlayingPage` |
 
-## 5. Cómo modificar cosas (recetas)
+## 7. Cómo modificar cosas (recetas)
 
 | Quiero… | Dónde |
 | --- | --- |
@@ -172,7 +217,7 @@ y añadir la fuente en `_onTick`.
 | Cambiar una lista de reproducción | `services/playlists.dart` |
 | Ecualizador | `services/equalizer.dart` + `features/equalizer/equalizer_page.dart` |
 
-## 6. Decisiones que conviene conocer
+## 8. Decisiones que conviene conocer
 
 * **Un modelo, varios estados.** `Song` es inmutable y se guarda como `Map` en
   Hive. Favoritos y listas guardan solo `id`, así que nunca quedan
@@ -198,19 +243,20 @@ y añadir la fuente en `_onTick`.
 * **Errores visibles.** Si una pista no se puede abrir (archivo movido,
   corrupto), `NowPlayingPage` muestra un aviso en vez de fallar en silencio.
 
-## 7. Android
+## 9. Android
 
 * `minSdk 21`, `targetSdk 35`, Kotlin 2.1 y AGP 8.7.
 * Permisos: `READ_MEDIA_AUDIO` (13+), `READ_EXTERNAL_STORAGE` (≤12),
   `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE(_MEDIA_PLAYBACK)`, `WAKE_LOCK`,
-  `BLUETOOTH_CONNECT`. No se pide `MANAGE_EXTERNAL_STORAGE`.
+  `BLUETOOTH_CONNECT` e `INTERNET` (Descubrir). No se pide
+  `MANAGE_EXTERNAL_STORAGE` ni acceso a carpetas públicas.
 * El permiso de notificaciones se pide **después** del de audio y, si se
   rechaza, la app sigue funcionando (solo se pierden los controles de la
   notificación).
 * `android:name="${applicationName}"` lo sustituye el plugin de Flutter en el
   build; no hay que rellenarlo a mano.
 
-## 8. Pruebas
+## 10. Pruebas
 
 ```bash
 flutter test
@@ -219,6 +265,8 @@ flutter test
 * `test/song_test.dart`: serialización de `Song` y formato de duraciones.
 * `test/beat_test.dart`: pulso (`Beat`), patrones estables por canción
   (`SongShape`) y orden de los efectos.
+* `test/catalog_test.dart`: búsqueda y parseo de Internet Archive con un
+  `MockClient` (sin red), licencias, duraciones y serialización.
 * `test/player_state_test.dart`: lógica pura de `PlayerState` (pista actual,
   saltos, repetición, `copyWith`).
 
@@ -226,7 +274,7 @@ Los tests actuales no necesitan dispositivo ni plugins de Android. Para probar
 la UI con un reproductor falso se puede sobreescribir `audioHandlerProvider` con
 un doble de `AudixaAudioHandler`.
 
-## 9. Pendientes
+## 11. Pendientes
 
 Cosas que **no** están implementadas (aparecen en la UI como tal, sin simularlas):
 
@@ -243,11 +291,13 @@ Cosas que **no** están implementadas (aparecen en la UI como tal, sin simularla
 4. **Cola persistente.** Al reiniciar la app la cola se pierde.
 5. **Carpetas / USB no indexado.** Requiere un flujo SAF
    (`ACTION_OPEN_DOCUMENT_TREE`).
-6. **Importar/exportar listas (M3U/PLS)**, letras `.lrc` y edición de etiquetas.
-7. **Firma de release.** `android/app/build.gradle` usa la firma de debug a
+6. **Más catálogos en Descubrir.** Jamendo o Free Music Archive necesitan clave
+   de API; la interfaz ya está pensada para añadirlos como servicios.
+7. **Importar/exportar listas (M3U/PLS)**, letras `.lrc` y edición de etiquetas.
+8. **Firma de release.** `android/app/build.gradle` usa la firma de debug a
    propósito; configura un keystore propio antes de publicar.
 
-## 10. Cómo probar el motor de audio en un test
+## 12. Cómo probar el motor de audio en un test
 
 `audioHandlerProvider` se sobreescribe en `main()`, así que cualquier test de UI
 puede inyectar un doble sin tocar Android:
@@ -263,7 +313,7 @@ await tester.pumpWidget(ProviderScope(
 `LocalStore` también es un `Provider`, así que se puede sustituir por una
 implementación en memoria para probar favoritos y listas.
 
-## 11. Publicar en Play Store (resumen)
+## 13. Publicar en Play Store (resumen)
 
 1. Crea un keystore fuera del repositorio y guárdalo en `android/key.properties`
    (ya está en `.gitignore`).
