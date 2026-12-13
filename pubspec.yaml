@@ -1,5 +1,5 @@
-name: sonata_player
-description: Reproductor de música local para Android.
+name: audixa_player
+description: Audixa — reproductor de música local para Android.
 publish_to: none
 version: 1.0.0+1
 
@@ -27,3 +27,10 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+
+flutter:
+  # SIN esta línea Flutter no empaqueta la fuente MaterialIcons y **todos** los
+  # `Icon(Icons.*)` de la app se dibujan en blanco (los iconos "no se ven").
+  uses-material-design: true
+  assets:
+    - assets/branding/audixa_icon.png

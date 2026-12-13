@@ -1,7 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sonata_player/data/song.dart';
-import 'package:sonata_player/features/player/player_provider.dart';
+import 'package:audixa_player/data/song.dart';
+import 'package:audixa_player/features/player/player_provider.dart';
 
 const _songs = [
   Song(id: 1, title: 'Uno', uri: 'content://1'),

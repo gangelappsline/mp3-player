@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/strings.dart';
+import '../../core/theme.dart';
 import '../../data/song.dart';
 import '../../services/library.dart';
+import '../../widgets/brand_mark.dart';
 import '../../widgets/song_tile.dart';
 import '../player/player_provider.dart';
 
@@ -91,12 +93,11 @@ class _PermissionCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = AppStrings.of(context);
-    final colors = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.headphones_rounded, size: 82, color: colors.primary),
+          const BrandMark(size: 96),
           const SizedBox(height: 20),
           Text(t.permissionTitle,
               textAlign: TextAlign.center,
@@ -154,7 +155,6 @@ class _LibraryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = AppStrings.of(context);
-    final colors = Theme.of(context).colorScheme;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(24),
@@ -162,27 +162,29 @@ class _LibraryCard extends StatelessWidget {
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
-          gradient: LinearGradient(colors: [colors.primaryContainer, colors.tertiaryContainer]),
+          gradient: AppTheme.brandGradient,
         ),
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(t.appName.toUpperCase(),
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: AppTheme.onBrand,
                         letterSpacing: 2,
                         fontWeight: FontWeight.bold,
                       )),
               const SizedBox(height: 10),
               Text(t.trackCount(count),
-                  style: Theme.of(context)
-                      .textTheme
-                      .headlineSmall
-                      ?.copyWith(fontWeight: FontWeight.w800)),
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        color: AppTheme.onBrand,
+                        fontWeight: FontWeight.w800,
+                      )),
               const SizedBox(height: 4),
-              Text(t.libraryIntro),
+              Text(t.libraryIntro,
+                  style: TextStyle(color: AppTheme.onBrand.withValues(alpha: .9))),
             ]),
           ),
-          const Icon(Icons.graphic_eq_rounded, size: 48),
+          const Icon(Icons.graphic_eq_rounded, size: 48, color: AppTheme.onBrand),
         ]),
       ),
     );

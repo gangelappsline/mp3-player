@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace "app.sonata.player"
+    namespace "app.audixa.player"
     compileSdk 35
     ndkVersion flutter.ndkVersion
 
@@ -17,7 +17,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
 
     defaultConfig {
-        applicationId "app.sonata.player"
+        applicationId "app.audixa.player"
         minSdkVersion flutter.minSdkVersion
         targetSdk 35
         versionCode 1

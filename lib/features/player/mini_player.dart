@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
 import '../../core/strings.dart';
+import '../../core/theme.dart';
 import 'player_provider.dart';
 
 /// Barra de reproducción que se muestra sobre la navegación en todas las tabs.
@@ -29,7 +30,18 @@ class MiniPlayer extends ConsumerWidget {
       child: InkWell(
         onTap: onExpand,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          LinearProgressIndicator(minHeight: 2, value: progress),
+          // La barra de progreso usa el degradado de la marca.
+          Container(
+            height: 2,
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: progress,
+              child: const DecoratedBox(
+                decoration: BoxDecoration(gradient: AppTheme.brandGradient),
+                child: SizedBox(height: 2, width: double.infinity),
+              ),
+            ),
+          ),
           SizedBox(
             height: 64,
             child: Row(children: [
@@ -38,10 +50,10 @@ class MiniPlayer extends ConsumerWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: colors.primaryContainer,
+                  gradient: AppTheme.brandGradient,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.album_rounded),
+                child: const Icon(Icons.album_rounded, color: AppTheme.onBrand),
               ),
               const SizedBox(width: 12),
               Expanded(

@@ -26,12 +26,14 @@ Future<void> main() async {
 
   final settings = await Settings.load();
   final handler = await AudioService.init(
-    builder: SonataAudioHandler.new,
+    builder: AudixaAudioHandler.new,
     config: const AudioServiceConfig(
-      androidNotificationChannelId: 'app.sonata.audio',
-      androidNotificationChannelName: 'Sonata · reproducción',
+      androidNotificationChannelId: 'app.audixa.audio',
+      androidNotificationChannelName: 'Audixa · reproducción',
+      androidNotificationChannelDescription: 'Controles de reproducción de Audixa',
       androidStopForegroundOnPause: false,
-      androidNotificationIcon: 'drawable/ic_sonata',
+      // Icono vectorial (silueta blanca): el sistema lo pinta a 24dp.
+      androidNotificationIcon: 'drawable/ic_audixa_notification',
     ),
   );
 
@@ -40,17 +42,17 @@ Future<void> main() async {
       audioHandlerProvider.overrideWithValue(handler),
       initialSettingsProvider.overrideWithValue(settings),
     ],
-    child: const SonataApp(),
+    child: const AudixaApp(),
   ));
 }
 
-class SonataApp extends ConsumerWidget {
-  const SonataApp({super.key});
+class AudixaApp extends ConsumerWidget {
+  const AudixaApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
-      title: 'Sonata',
+      title: 'Audixa',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),

@@ -30,7 +30,7 @@ class AppStrings {
   String _t(String es, String en) => _en ? en : es;
 
   // General
-  String get appName => 'Sonata';
+  String get appName => 'Audixa';
   String get home => _t('Inicio', 'Home');
   String get library => _t('Biblioteca', 'Library');
   String get playlists => _t('Listas', 'Playlists');
@@ -52,9 +52,9 @@ class AppStrings {
       );
   String get permissionBody => _t(
         'Permite el acceso al audio para indexar y reproducir música local. '
-            'Sonata no sube tus archivos.',
+            'Audixa no sube tus archivos.',
         'Allow audio access to index and play local music. '
-            'Sonata never uploads your files.',
+            'Audixa never uploads your files.',
       );
   String get grantPermission => _t('Permitir acceso', 'Allow access');
   String get openSettings => _t(
@@ -139,7 +139,7 @@ class AppStrings {
         'Los archivos de audio permanecen en tu dispositivo.',
         'Audio files never leave your device.',
       );
-  String version(String value) => 'Sonata $value';
+  String version(String value) => 'Audixa $value';
 
   // Ecualizador
   String get equalizerEnabled => _t('Activar ecualizador', 'Enable equalizer');

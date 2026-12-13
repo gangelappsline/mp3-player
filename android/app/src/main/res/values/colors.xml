@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fondo del icono adaptativo (centro del degradado del logo de Audixa). -->
+    <color name="ic_launcher_background">#140F2D</color>
+    <!-- Fondo de la ventana mientras arranca la app. -->
+    <color name="brand_background">#090718</color>
+</resources>
