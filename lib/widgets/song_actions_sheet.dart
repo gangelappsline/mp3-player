@@ -25,7 +25,8 @@ Future<void> showSongActions(
   Song song, {
   VoidCallback? onPlay,
 }) {
-  return _openSongActions(context, ref.container, song, onPlay: onPlay);
+  final container = ProviderScope.containerOf(context);
+  return _openSongActions(context, container, song, onPlay: onPlay);
 }
 
 /// Variante para widgets que ya tienen el contenedor a mano.
@@ -107,6 +108,7 @@ class _SongActionsSheet extends ConsumerWidget {
               messenger.showSnackBar(
                 SnackBar(
                   // Si la cola estaba vacía, la canción empieza a sonar.
+                  duration: const Duration(seconds: 3),
                   content: Text(wasEmpty ? t.playNow : t.addedToQueue),
                   action: SnackBarAction(
                     label: t.queue,

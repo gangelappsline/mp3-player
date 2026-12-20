@@ -102,7 +102,7 @@ class SongShape {
   /// [energy] es la envolvente del golpe: sin música las barras quedan casi
   /// planas; con un golpe fuerte suben.
   double barHeight(int index, {required double time, required double energy}) {
-    final wobble = .5 + .5 * math.sin(time * rates[index] + offsets[index] * math.tau);
+    final wobble = .5 + .5 * math.sin(time * rates[index] + offsets[index] * math.tan(time));
     // Las barras centrales de la onda se mueven más que las de los extremos.
     final half = math.max(1.0, (bars - 1) / 2);
     final center = 1 - (index - (bars - 1) / 2).abs() / half;
