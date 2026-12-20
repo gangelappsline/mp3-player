@@ -20,6 +20,19 @@ enum LibraryStatus {
   error,
 }
 
+/// ¿La ruta [path] está dentro de una carpeta de WhatsApp?
+///
+/// WhatsApp guarda los audios que recibe en carpetas como
+/// `…/WhatsApp/Media/WhatsApp Audio/`, `…/Android/media/com.whatsapp/…` o
+/// `…/com.whatsapp.w4b/…` (WhatsApp Business). Se revisa segmento por
+/// segmento en minúsculas para cubrir todas las variantes (también
+/// «WhatsApp Business») sin importar mayúsculas ni el idioma de la carpeta.
+bool isWhatsAppPath(String path) {
+  final normalized = path.replaceAll('\\', '/').toLowerCase();
+  if (normalized.isEmpty) return false;
+  return normalized.split('/').any((segment) => segment.contains('whatsapp'));
+}
+
 /// Estado completo de la biblioteca, en un solo objeto inmutable.
 class LibraryState {
   const LibraryState({
@@ -75,6 +88,9 @@ class LibraryService {
     final songs = rows
         .where((row) => (row.uri ?? row.data).isNotEmpty)
         .where((row) => (row.duration ?? 0) > 0)
+        // Los audios dentro de carpetas de WhatsApp (notas de voz, audios
+        // reenviados…) no son música: se ignoran siempre.
+        .where((row) => !isWhatsAppPath(row.data))
         .map(_toSong)
         .toList(growable: false);
     await _store.writeCachedSongs(songs);
@@ -173,12 +189,16 @@ class LibraryController extends Notifier<LibraryState> {
     // permiso/error es la que manda y `songs` debe quedar vacío.
     final current = status ?? state.status;
     final all = current == LibraryStatus.ready ? _withDownloads(_all) : _all;
+    // Segunda barrera: aunque el caché sea de una versión anterior, nada que
+    // esté dentro de una carpeta de WhatsApp se muestra ni se reproduce.
+    final visible =
+        all.where((s) => !isWhatsAppPath(s.uri)).toList(growable: false);
     return LibraryState(
       status: current,
       scanning: scanning,
       songs: minimum == 0
-          ? all
-          : all.where((s) => s.durationMs >= minimum).toList(growable: false),
+          ? visible
+          : visible.where((s) => s.durationMs >= minimum).toList(growable: false),
     );
   }
 

@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../core/strings.dart';
 import '../data/song.dart';
 import '../features/player/player_provider.dart';
+import '../services/covers.dart';
 import '../services/favorites.dart';
 import '../services/playlists.dart';
 import 'text_prompt.dart';
@@ -57,12 +58,14 @@ class _SongActionsSheet extends ConsumerWidget {
     final t = AppStrings.of(context);
     final colors = Theme.of(context).colorScheme;
     final isFavorite = ref.watch(favoritesProvider).contains(song.id);
+    final cover = ref.watch(songCoverProvider(song));
 
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 16),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          // Encabezado con la canción que se está manipulando.
+          // Encabezado con la canción que se está manipulando (con su carátula
+          // descargada si la hay).
           ListTile(
             leading: Container(
               width: 46,
@@ -71,7 +74,14 @@ class _SongActionsSheet extends ConsumerWidget {
                 color: colors.primaryContainer,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(Icons.music_note_rounded, color: colors.primary),
+              clipBehavior: Clip.antiAlias,
+              child: cover.when(
+                data: (file) => file == null
+                    ? Icon(Icons.music_note_rounded, color: colors.primary)
+                    : Image.file(file, fit: BoxFit.cover, width: 46, height: 46),
+                loading: () => Icon(Icons.music_note_rounded, color: colors.primary),
+                error: (_, __) => Icon(Icons.music_note_rounded, color: colors.primary),
+              ),
             ),
             title: Text(song.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             subtitle: Text(

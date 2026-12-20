@@ -63,7 +63,8 @@ lib/
     equalizer.dart          Ajustes del ecualizador
     catalog.dart            Búsqueda en Internet Archive (API pública, sin clave)
     downloads.dart          Descarga a disco + estado de las descargas
-    settings.dart           Tema y duración mínima (SharedPreferences)
+    covers.dart             Carátulas de canciones bajadas de Internet Archive
+    settings.dart           Tema, duración mínima y reproducción (SharedPreferences)
   features/                 Pantallas, una carpeta por pestaña
     home/home_page.dart     Inicio + solicitud de permiso
     library/library_page.dart  Canciones, álbumes, artistas y búsqueda
@@ -273,6 +274,24 @@ Vista previa: `docs/song_actions_preview.png`.
   por eso el corazón y la lista de favoritos se actualizan a la vez.
 * **Errores visibles.** Si una pista no se puede abrir (archivo movido,
   corrupto), `NowPlayingPage` muestra un aviso en vez de fallar en silencio.
+* **WhatsApp fuera.** `isWhatsAppPath()` (`services/library.dart`) detecta
+  cualquier ruta dentro de una carpeta de WhatsApp (`…/WhatsApp/…`,
+  `Android/media/com.whatsapp/…`, `com.whatsapp.w4b/…`) y tanto
+  `LibraryService.scan()` como `LibraryController._state()` la descartan: los
+  audios recibidos (notas de voz, reenviados) nunca aparecen ni se reproducen,
+  aunque estén en un caché antiguo.
+* **La configuración de reproducción se guarda.** Aleatorio, repetición y
+  velocidad viven en `Settings` (SharedPreferences). Al cambiarlos en
+  "Reproduciendo", `PlayerController` los persiste; al abrir la app, `main()`
+  los restaura en el motor (`setShuffleMode`/`setRepeatMode`/`setSpeed`), así
+  la siguiente sesión empieza igual que terminó la anterior.
+* **Carátulas por nombre de pista.** `services/covers.dart` busca en Internet
+  Archive (la misma fuente abierta de «Descubrir») un elemento cuyo título y
+  artista coincidan con la canción y baja su imagen a
+  `<documentos>/Audixa/covers/`. La ruta se guarda en Hive (`library/covers`),
+  con marca de «sin carátula» para los negativos: cada imagen se descarga una
+  vez y las que no hay no se reintentan. `SongTile` y el mini reproductor la
+  muestran; si falla, se ve el icono de siempre.
 
 ## 10. Android
 
@@ -302,6 +321,13 @@ flutter test
   `enqueueAll`, quitar, vaciar y errores del motor, con un doble del handler.
 * `test/now_playing_test.dart`: pantalla completa — carátula animada, hoja de
   efectos, hoja de cola, pulsación larga (encolar) y crear lista + añadir.
+* `test/library_test.dart`: el filtro de carpetas de WhatsApp (`isWhatsAppPath`,
+  `scan()` con una consulta falsa de MediaStore y el estado del controlador).
+* `test/playback_settings_test.dart`: aleatorio/repetición/velocidad se guardan
+  en SharedPreferences y `PlayerController` los persiste al cambiarlos.
+* `test/covers_test.dart`: `CoverService` con `MockClient` (sin red): búsqueda
+  por título+artista, descarga, caché en disco, negativos y peticiones
+  compartidas.
 
 `AudixaAudioHandler(enableAudioEngine: false)` permite probar la cola y la UI en
 `flutter test` sin just_audio ni `audio_session` (no hay plataformas en el
@@ -323,8 +349,9 @@ Cosas que **no** están implementadas (aparecen en la UI como tal, sin simularla
    expone sus propias bandas) y mapear los 10 controles de la UI con
    `band.setGain()`. Bass boost, virtualizer y reverb necesitan
    `android.media.audiofx` mediante un plugin nativo.
-2. **Carátulas.** `SongTile` y Now Playing usan un icono; falta leer artwork de
-   MediaStore con caché en memoria.
+2. **Carátulas.** Ya se bajan de Internet Archive por nombre de pista (ver
+   `services/covers.dart`); falta aprovechar el artwork incrustado en los
+   archivos (MediaStore `ALBUM_ART`) cuando exista, sin usar la red.
 3. **Crossfade / gapless reales.** Solo existe la decodificación normal de
    just_audio; un crossfade necesita dos reproductores en paralelo.
 4. **Cola persistente.** Al reiniciar la app la cola se pierde.

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
+import '../../services/covers.dart';
 import 'player_provider.dart';
 
 /// Barra de reproducción que se muestra sobre la navegación en todas las tabs.
@@ -21,6 +22,7 @@ class MiniPlayer extends ConsumerWidget {
     final playing = ref.watch(playerProvider.select((s) => s.playing));
     final position = ref.watch(playerProvider.select((s) => s.position));
     final player = ref.read(playerProvider.notifier);
+    final cover = ref.watch(songCoverProvider(song));
     final progress = song.durationMs <= 0
         ? 0.0
         : (position.inMilliseconds / song.durationMs).clamp(0.0, 1.0);
@@ -53,7 +55,15 @@ class MiniPlayer extends ConsumerWidget {
                   gradient: AppTheme.brandGradient,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.album_rounded, color: AppTheme.onBrand),
+                clipBehavior: Clip.antiAlias,
+                // Carátula descargada de la canción; si no hay, el icono de marca.
+                child: cover.when(
+                  data: (file) => file == null
+                      ? const Icon(Icons.album_rounded, color: AppTheme.onBrand)
+                      : Image.file(file, fit: BoxFit.cover, width: 42, height: 42),
+                  loading: () => const Icon(Icons.album_rounded, color: AppTheme.onBrand),
+                  error: (_, __) => const Icon(Icons.album_rounded, color: AppTheme.onBrand),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(

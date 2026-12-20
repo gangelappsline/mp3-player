@@ -5,6 +5,7 @@ import 'package:audixa_player/core/strings.dart';
 import 'package:audixa_player/data/song.dart';
 import 'package:audixa_player/features/player/now_playing_page.dart';
 import 'package:audixa_player/features/player/player_provider.dart';
+import 'package:audixa_player/services/covers.dart';
 import 'package:audixa_player/services/local_store.dart';
 import 'package:audixa_player/services/playlists.dart';
 import 'package:audixa_player/widgets/song_actions_sheet.dart';
@@ -35,6 +36,8 @@ Future<ProviderContainer> _container({List<Song> queue = const [_song]}) async {
   final container = ProviderContainer(overrides: [
     audioHandlerProvider.overrideWithValue(handler),
     localStoreProvider.overrideWithValue(_FakeStore()),
+    // Sin red en las pruebas: las carátulas llegan como "sin carátula".
+    songCoverProvider.overrideWith((ref, song) async => null),
   ]);
   addTearDown(container.dispose);
   // `playQueue` usa el handler falso: no toca just_audio ni Android.
