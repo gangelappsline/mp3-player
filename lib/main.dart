@@ -37,6 +37,22 @@ Future<void> main() async {
     ),
   );
 
+  // La configuración de reproducción (aleatorio, repetición y velocidad) se
+  // guarda al cambiarla: aquí se restaura tal cual quedó la última sesión, así
+  // si el usuario escuchaba en aleatorio a 1.5x, seguirá igual. `playbackState`
+  // es un BehaviorSubject, así que la UI recibe estos valores al suscribirse.
+  try {
+    if (settings.shuffle) await handler.setShuffleMode(AudioServiceShuffleMode.all);
+    if (settings.repeat != AudioServiceRepeatMode.none) {
+      await handler.setRepeatMode(settings.repeat);
+    }
+    if (settings.speed != 1.0) await handler.setSpeed(settings.speed);
+  } catch (error) {
+    // Si el motor aún no acepta la configuración, la app arranca igualmente
+    // con los valores por defecto.
+    debugPrint('No se pudo restaurar la reproducción guardada: $error');
+  }
+
   runApp(ProviderScope(
     overrides: [
       audioHandlerProvider.overrideWithValue(handler),

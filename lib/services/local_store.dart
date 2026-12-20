@@ -14,6 +14,8 @@ import '../data/song.dart';
 /// * `library/downloads` → historial de descargas del catálogo (más reciente primero)
 /// * `library/downloaded_songs` → canciones descargadas, para que aparezcan en
 ///   la biblioteca sin depender de que MediaStore las indexe
+/// * `library/covers` → `{ claveCarátula: ruta del archivo }` (cadena vacía =
+///   "sin carátula", para no volver a buscarla)
 /// * `equalizer` → `{ 'enabled': bool, 'preset': String, 'gains': [double] }`
 ///
 /// Las claves se versionan cambiando el prefijo de la caja (`library`, `equalizer`)
@@ -90,6 +92,35 @@ class LocalStore {
 
   Future<void> writeDownloadedSongs(List<Song> songs) =>
       _library.put('downloaded_songs', songs.map((s) => s.toJson()).toList());
+
+  // ---- Carátulas descargadas -------------------------------------------------
+
+  /// Rutas de las carátulas bajadas del catálogo: `{ claveCarátula: ruta }`.
+  ///
+  /// Una cadena vacía significa «ya se buscó y no hay carátula», para no
+  /// repetir la búsqueda cada vez que la fila vuelve a pintarse.
+  Map<String, String> readCovers() {
+    final raw = _library.get('covers');
+    // Ojo: no puede ser `const {}` porque `writeCoverPath` lo amplía.
+    if (raw is! Map) return <String, String>{};
+    final covers = <String, String>{};
+    for (final entry in raw.entries) {
+      if (entry.key is String && entry.value is String) {
+        covers[entry.key as String] = entry.value as String;
+      }
+    }
+    return covers;
+  }
+
+  /// Ruta guardada de la carátula [key]; `''` si se descartó, `null` si nunca
+  /// se buscó.
+  String? readCoverPath(String key) => readCovers()[key];
+
+  /// Guarda dónde quedó (o que no hay) la carátula [key].
+  Future<void> writeCoverPath(String key, String path) async {
+    final covers = readCovers()..[key] = path;
+    await _library.put('covers', covers);
+  }
 
   // ---- Ecualizador ----------------------------------------------------------
 

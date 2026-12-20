@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/audio_handler.dart';
 import '../../data/song.dart';
+import '../../services/settings.dart';
 import 'beat.dart';
 
 /// Se sobreescribe en `main()` con el handler ya iniciado por audio_service.
@@ -190,22 +191,32 @@ class PlayerController extends Notifier<PlayerState> {
 
   Future<void> seek(Duration position) => _guard(() => _handler.seek(position));
 
-  Future<void> toggleShuffle() => _guard(() => _handler.setShuffleMode(
-        state.shuffle ? AudioServiceShuffleMode.none : AudioServiceShuffleMode.all,
-      ));
+  Future<void> toggleShuffle() async {
+    final next = !state.shuffle;
+    await _guard(() => _handler.setShuffleMode(
+          next ? AudioServiceShuffleMode.all : AudioServiceShuffleMode.none,
+        ));
+    // Se guarda en los ajustes: si la sesión acaba en aleatorio, la siguiente
+    // también empieza en aleatorio.
+    await ref.read(settingsProvider.notifier).setShuffle(next);
+  }
 
   /// none → all → one → none
-  Future<void> cycleRepeat() => _guard(() => _handler.setRepeatMode(
-        switch (state.repeat) {
-          AudioServiceRepeatMode.none => AudioServiceRepeatMode.all,
-          AudioServiceRepeatMode.all => AudioServiceRepeatMode.one,
-          _ => AudioServiceRepeatMode.none,
-        },
-      ));
+  Future<void> cycleRepeat() async {
+    final next = switch (state.repeat) {
+      AudioServiceRepeatMode.none => AudioServiceRepeatMode.all,
+      AudioServiceRepeatMode.all => AudioServiceRepeatMode.one,
+      _ => AudioServiceRepeatMode.none,
+    };
+    await _guard(() => _handler.setRepeatMode(next));
+    await ref.read(settingsProvider.notifier).setRepeat(next);
+  }
 
   Future<void> setSpeed(double speed) async {
-    await _guard(() => _handler.setSpeed(speed));
-    state = state.copyWith(speed: speed);
+    final clamped = speed.clamp(Settings.minSpeed, Settings.maxSpeed).toDouble();
+    await _guard(() => _handler.setSpeed(clamped));
+    state = state.copyWith(speed: clamped);
+    await ref.read(settingsProvider.notifier).setSpeed(clamped);
   }
 
   /// Ejecuta una acción del motor sin dejar excepciones sin manejar: si algo

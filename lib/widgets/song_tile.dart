@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/format.dart';
 import '../data/song.dart';
+import '../services/covers.dart';
 
 /// Fila de canción reutilizada por biblioteca, inicio, listas y cola.
-class SongTile extends StatelessWidget {
+///
+/// A la izquierda muestra la **carátula descargada** de la canción cuando hay
+/// (se baja de Internet Archive por título y artista, con caché en disco); si
+/// aún no está o falla, se ve la nota musical de siempre.
+class SongTile extends ConsumerWidget {
   const SongTile({
     super.key,
     required this.song,
@@ -27,8 +33,13 @@ class SongTile extends StatelessWidget {
   final bool selected;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
+    final cover = ref.watch(songCoverProvider(song));
+    final icon = Icon(
+      selected ? Icons.graphic_eq_rounded : Icons.music_note_rounded,
+      color: colors.primary,
+    );
     return ListTile(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -41,9 +52,13 @@ class SongTile extends StatelessWidget {
           color: selected ? colors.primaryContainer : colors.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Icon(
-          selected ? Icons.graphic_eq_rounded : Icons.music_note_rounded,
-          color: colors.primary,
+        clipBehavior: Clip.antiAlias,
+        child: cover.when(
+          data: (file) => file == null
+              ? icon
+              : Image.file(file, fit: BoxFit.cover, width: 46, height: 46),
+          loading: () => icon,
+          error: (_, __) => icon,
         ),
       ),
       title: Text(
